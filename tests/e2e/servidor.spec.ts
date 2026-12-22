@@ -23,6 +23,10 @@ test('las páginas y los archivos llevan sus cabeceras', async ({ request }) => 
   expect(r.headers()['cache-control']).toContain('immutable')
 })
 
+test('el enlace para enseñar se puede previsualizar', async ({ request }) => {
+  expect((await request.head('/v/AAAAAAAAAAAAAAAAAAAAAA')).status()).toBe(200)
+})
+
 test('una dirección que no existe lleva al mapa', async ({ page }) => {
   await page.goto('/lo-que-sea')
   await expect(page.getByRole('combobox', { name: 'Buscar país' })).toBeVisible()
