@@ -82,7 +82,7 @@ export function crearPantalla({ cabecera, buscador, pieDePanel, compartir, pie, 
     const visibles = ano === null ? marcas : hastaAno(marcas, ano)
     cifras = calcularCifras(visibles)
     panel.pintar(visibles, cifras)
-    rotulo.olvidar()
+    rotulo.actualizar(cifras)
     vistas[modo]?.pintar(visibles)
   }
 

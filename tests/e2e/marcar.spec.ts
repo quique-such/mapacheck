@@ -190,3 +190,46 @@ test('el globo se amplía lo bastante para tocar un país pequeño por su forma'
     await page.getByRole('button', { name: 'Listo' }).click()
   }
 })
+
+test('con el globo ampliado, buscar un país del norte lo deja en el centro', async ({ page }) => {
+  await page.goto('/')
+  await expect(page.locator('.globo')).toBeVisible()
+  const acercar = page.getByRole('button', { name: 'Acercar' })
+  while (await acercar.isEnabled()) await acercar.click()
+  await marcar(page, 'Islandia')
+  const caja = (await page.locator('.globo').boundingBox())!
+  await page.mouse.click(caja.x + caja.width / 2, caja.y + caja.height / 2)
+  await expect(page.getByRole('dialog', { name: 'Islandia' })).toBeVisible()
+})
+
+test('el cartel del ratón dice siempre lo que hay debajo', async ({ page, isMobile }) => {
+  test.skip(isMobile, 'solo con ratón')
+  await page.goto('/')
+  await marcar(page, 'Alemania', 'He estado', [2015])
+  await marcar(page, 'Francia', 'He estado', [2020])
+  await page.getByRole('combobox', { name: 'Buscar país' }).fill('Alemania')
+  await page.keyboard.press('Enter')
+  await page.getByRole('button', { name: 'Listo' }).click()
+  const rotulo = page.locator('.rotulo')
+  const caja = (await page.locator('.globo').boundingBox())!
+  const [x, y] = [caja.x + caja.width / 2 + 60, caja.y + caja.height / 2]
+  await page.mouse.move(x, y, { steps: 3 })
+  await expect(rotulo).toBeVisible()
+  const antes = await rotulo.textContent()
+  // Se amplía desde el centro, sin mover el ratón: debajo queda otro país.
+  await page.keyboard.down('Control')
+  for (let i = 0; i < 4; i++) await page.mouse.wheel(0, -60)
+  await page.keyboard.up('Control')
+  await expect(rotulo).not.toHaveText(antes!)
+  const ahora = (await rotulo.textContent())!
+  await page.mouse.click(x, y)
+  await expect(page.getByRole('dialog', { name: ahora })).toBeVisible()
+  await page.getByRole('button', { name: 'Listo' }).click()
+
+  await page.getByRole('radio', { name: 'Continentes' }).check({ force: true })
+  const europa = (await page.locator('path[data-continente="europa"]').boundingBox())!
+  await page.mouse.move(europa.x + europa.width * 0.7, europa.y + europa.height * 0.4, { steps: 3 })
+  await expect(rotulo).toContainText('Europa2 de 44')
+  await page.getByRole('slider', { name: 'Línea de tiempo' }).fill('2016')
+  await expect(rotulo).toContainText('Europa1 de 44')
+})

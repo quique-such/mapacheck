@@ -14,6 +14,7 @@ const MARGEN = 14
 /** Una vuelta entera de bienvenida, en segundos. Se para en cuanto se toca. */
 const VUELTA = 60
 const VIAJE = 700
+const LATITUD_MAXIMA = 85
 const CASA: [number, number] = [8, 28]
 
 type Giro = [number, number]
@@ -53,8 +54,11 @@ export function crearGlobo(ligera: Geografia, { alTocar, alAmpliar, alPasar }: O
   const ctx = lienzo.getContext('2d')!
   const colores = leerColores()
   const rejilla = geoGraticule10()
-  let datos = preparar(ligera)
-  const centros = new Map(datos.sitios.map((s) => [s.codigo, s.centro]))
+  const ligeros = preparar(ligera)
+  let detallados: typeof ligeros | null = null
+  /** El detallado solo mientras está ampliado: con el globo entero iría a tirones. */
+  const datos = () => (ampliacion >= ZOOM_DETALLE && detallados) || ligeros
+  const centros = new Map(ligeros.sitios.map((s) => [s.codigo, s.centro]))
 
   let pedido = false
   /** Al ampliar se cambia al mapa detallado; mientras llega, o si falla, se sigue con el ligero. */
@@ -63,7 +67,7 @@ export function crearGlobo(ligera: Geografia, { alTocar, alAmpliar, alPasar }: O
     pedido = true
     cargarGeografia('mapa').then(
       (detallada) => {
-        datos = preparar(detallada)
+        detallados = preparar(detallada)
         repintar()
       },
       () => (pedido = false),
@@ -80,8 +84,9 @@ export function crearGlobo(ligera: Geografia, { alTocar, alAmpliar, alPasar }: O
   let tocado = false
   let fotograma = 0
   let animando = false
-  /** El ratón está encima: el globo se queda quieto para poder apuntar. */
-  let conRaton = false
+  let senalando = 0
+  /** Dónde está el ratón, si está encima. Mientras, el globo se queda quieto para poder apuntar. */
+  let raton: { clientX: number; clientY: number } | null = null
 
   // Un dedo gira; dos dedos amplían. En vertical y sin ampliar, el dedo desplaza la página.
   const dedos = new Map<number, { x: number; y: number }>()
@@ -120,14 +125,16 @@ export function crearGlobo(ligera: Geografia, { alTocar, alAmpliar, alPasar }: O
     const frente = mirando()
     // Mientras gira no se dibujan las islas más pequeñas: así va fluido en el móvil. Al parar, vuelven.
     const minimo = dedos.size > 0 || animando ? 2.5 : 0.6
-    const visibles = datos.trozos.filter((t) => t.alcance * r > minimo && geoDistance(t.centro, frente) - t.alcance < horizonte)
-    pintarPaises(ctx, { paises: visibles.map((t) => t.forma), disputas: datos.disputas }, proyeccion, relleno, colores)
-    for (const { codigo, centro, medida } of datos.sitios) {
+    const visibles = datos().trozos.filter((t) => t.alcance * r > minimo && geoDistance(t.centro, frente) - t.alcance < horizonte)
+    pintarPaises(ctx, { paises: visibles.map((t) => t.forma), disputas: datos().disputas }, proyeccion, relleno, colores)
+    for (const { codigo, centro, medida } of datos().sitios) {
       if (medida * r >= PEQUENO || !deCara(centro)) continue
       const [x, y] = proyeccion(centro)!
       const como = relleno(codigo)
       pintarPunto(ctx, x, y, como, como === 'nada' ? 1.6 : 4, colores)
     }
+    // Al ampliar o girar cambia lo que hay debajo del ratón, aunque no se mueva.
+    if (raton) senalar()
   }
 
   const mirando = (): [number, number] => [-giro[0], -giro[1]]
@@ -203,7 +210,11 @@ export function crearGlobo(ligera: Geografia, { alTocar, alAmpliar, alPasar }: O
   })
   lienzo.addEventListener('pointermove', (e) => {
     const antes = dedos.get(e.pointerId)
-    if (!antes) return senalar(e)
+    if (!antes) {
+      if (e.pointerType !== 'mouse') return
+      raton = { clientX: e.clientX, clientY: e.clientY }
+      return senalar()
+    }
     alPasar(null, e)
     const [dx, dy] = [e.clientX - antes.x, e.clientY - antes.y]
     dedos.set(e.pointerId, { x: e.clientX, y: e.clientY })
@@ -215,25 +226,22 @@ export function crearGlobo(ligera: Geografia, { alTocar, alAmpliar, alPasar }: O
       return
     }
     const grados = 57.3 / radio()
-    giro = [giro[0] + dx * grados, Math.max(-85, Math.min(85, giro[1] - dy * grados))]
+    giro = [giro[0] + dx * grados, Math.max(-LATITUD_MAXIMA, Math.min(LATITUD_MAXIMA, giro[1] - dy * grados))]
     repintar()
   })
   /** Qué hay debajo del ratón. Como mucho, una vez por fotograma. */
-  let senalando = 0
-  function senalar(e: PointerEvent) {
-    if (e.pointerType !== 'mouse') return
-    conRaton = true
+  function senalar() {
     cancelAnimationFrame(senalando)
     senalando = requestAnimationFrame(() => {
+      if (!raton || dedos.size > 0) return
       const caja = lienzo.getBoundingClientRect()
-      const codigo = paisEn(e.clientX - caja.left, e.clientY - caja.top)
-      alPasar(codigo ? { codigo } : null, e)
+      const codigo = paisEn(raton.clientX - caja.left, raton.clientY - caja.top)
+      alPasar(codigo ? { codigo } : null, raton)
       lienzo.classList.toggle('sobre-pais', codigo !== null && alTocar !== null)
     })
   }
   lienzo.addEventListener('pointerleave', (e) => {
-    conRaton = false
-    cancelAnimationFrame(senalando)
+    raton = null
     alPasar(null, e)
   })
 
@@ -267,9 +275,9 @@ export function crearGlobo(ligera: Geografia, { alTocar, alAmpliar, alPasar }: O
     if (Math.hypot(x - ancho / 2, y - alto / 2) > r) return null
     const lugar = proyeccion.invert!([x, y])!
     // Primero se descarta por distancia: mirar forma por forma es caro para hacerlo al mover el ratón.
-    const debajo = datos.trozos.find((t) => geoDistance(t.centro, lugar) <= t.alcance && geoContains(t.forma, lugar))
+    const debajo = datos().trozos.find((t) => geoDistance(t.centro, lugar) <= t.alcance && geoContains(t.forma, lugar))
     const codigo = debajo && String(debajo.forma.id)
-    const pequenos = datos.sitios.filter((s) => s.medida * r < PEQUENO && deCara(s.centro))
+    const pequenos = datos().sitios.filter((s) => s.medida * r < PEQUENO && deCara(s.centro))
     return elegirPais(
       codigo ?? null,
       pequenos.map((s) => {
@@ -290,7 +298,7 @@ export function crearGlobo(ligera: Geografia, { alTocar, alAmpliar, alPasar }: O
 
   const mirarA = (codigo: string | undefined): Giro => {
     const [lon, lat] = centros.get(codigo ?? '') ?? CASA
-    return [-lon, -Math.max(-60, Math.min(60, lat))]
+    return [-lon, -Math.max(-LATITUD_MAXIMA, Math.min(LATITUD_MAXIMA, lat))]
   }
 
   let casa: string | undefined
@@ -301,7 +309,7 @@ export function crearGlobo(ligera: Geografia, { alTocar, alAmpliar, alPasar }: O
     const vigia = new IntersectionObserver(([e]) => (aLaVista = e!.isIntersecting))
     vigia.observe(lienzo)
     animar((t) => {
-      if (!aLaVista || conRaton) ultima = t
+      if (!aLaVista || raton) ultima = t
       else if (t - ultima > 30) {
         giro = [giro[0] + ((t - ultima) / 1000 / VUELTA) * 360, giro[1]]
         ultima = t
