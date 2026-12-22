@@ -3,7 +3,7 @@ import { puestos } from '../comun/cifras'
 import { esClave } from '../comun/clave'
 import type { Almacen } from './almacen'
 import { type Api, ErrorApi, SinConexion } from './api'
-import { intentar, ponerSinRed, preguntarMapa } from './dialogos'
+import { alHacer, avisar, avisarSinRed, intentar, preguntarMapa } from './dialogos'
 import { h, s } from './dom'
 import { compartir, crearImagen, puedeCompartir } from './imagen'
 import { T } from './textos'
@@ -84,22 +84,18 @@ export function crearEnlaces(almacen: Almacen, api: Api) {
 
   function borrar() {
     const ventana = abrirVentana(T.borrar)
-    const confirmar = () => void intentar(almacen, ventana, async () => (await almacen.borrar(), ventana.cerrar()))
     ventana.poner(
       parrafo(T.borrarDetalle),
-      botones(boton(T.borrarSi, confirmar, 'discreto'), boton(T.cancelar, ventana.cerrar)),
+      botones(boton(T.borrarSi, alHacer(almacen, ventana, almacen.borrar), 'discreto'), boton(T.cancelar, ventana.cerrar)),
     )
   }
 
-  function enlaceMalo() {
-    const ventana = abrirVentana(T.enlaceMalo)
-    ventana.poner(parrafo(T.enlaceMaloDetalle), botones(boton(T.cerrar, ventana.cerrar)))
-  }
+  const enlaceMalo = () => avisar(T.enlaceMalo, T.enlaceMaloDetalle)
 
   /** Aquí no hay mapa, pero el enlace puede ser de otra persona: que se sepa antes de marcar nada en él. */
   function confirmar(clave: string, paises: number) {
     const ventana = abrirVentana(T.abrirMapa)
-    const abrir = () => void intentar(almacen, ventana, async () => (await almacen.abrir(clave, false), ventana.cerrar()))
+    const abrir = alHacer(almacen, ventana, () => almacen.abrir(clave, false))
     ventana.poner(
       parrafo(T.abrirMapaDetalle(paises)),
       botones(boton(T.hacerElMio, ventana.cerrar, 'discreto'), boton(T.abrirMapaSi, abrir)),
@@ -122,16 +118,12 @@ export function crearEnlaces(almacen: Almacen, api: Api) {
         detalle: T.yaTienesDetalle(paises),
         usar: T.usarEnlace,
         anterior: enlacePrivado(actual),
-        elegir: (juntar) => almacen.abrir(clave, juntar),
+        elegir: (que) => almacen.abrir(clave, que === 'juntar'),
       })
     } catch (error) {
       if (error instanceof ErrorApi) return enlaceMalo()
       if (almacen.conexion === 'borrado') return abrirClave(clave)
-      const ventana = abrirVentana(T.sinConexion)
-      ponerSinRed(ventana, () => {
-        ventana.cerrar()
-        void abrirClave(clave)
-      })
+      avisarSinRed(() => void abrirClave(clave))
     }
   }
 

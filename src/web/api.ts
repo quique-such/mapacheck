@@ -1,3 +1,4 @@
+import type { Eleccion, Entrada, Leido } from '../comun/contrato'
 import type { Marcas } from '../comun/tipos'
 
 /** La red o el servidor no responden como deben: se puede reintentar. */
@@ -5,20 +6,13 @@ export class SinConexion extends Error {}
 
 /** El servidor ha contestado que no. */
 export class ErrorApi extends Error {
-  constructor(readonly status: number) {
-    super(`La API ha respondido ${status}`)
+  constructor(
+    readonly status: number,
+    readonly codigo = '',
+  ) {
+    super(`La API ha respondido ${status} ${codigo}`)
   }
 }
-
-export interface Leido {
-  marcas: Marcas
-  publico: string | null
-  /** El mapa está unido a una cuenta de Google. */
-  conCuenta: boolean
-}
-
-/** «elegir»: la cuenta ya tiene otro mapa y hay que decidir. «unido»: este mapa es ahora el de la cuenta. */
-export type Entrada = Leido & { resultado: 'elegir' | 'unido' | 'abierto' }
 
 export interface Api {
   crear(marcas: Marcas): Promise<{ marcas: Marcas }>
@@ -30,7 +24,7 @@ export interface Api {
   /** Comprueba que la clave vale, sin cambiar de mapa. */
   mirar(clave: string): Promise<Leido>
   /** Une este mapa a la cuenta de Google con la que se acaba de entrar, o abre el de la cuenta. */
-  entrarConCuenta(que: { usar?: true; juntar?: Marcas }): Promise<Entrada>
+  entrarConCuenta(que?: Eleccion): Promise<Entrada>
   salir(): Promise<void>
   activarPublico(): Promise<string>
   desactivarPublico(): Promise<void>
@@ -54,7 +48,7 @@ export function crearApi(pedir: typeof fetch = fetch.bind(globalThis)): Api {
       throw new SinConexion('Sin conexión', { cause: causa })
     }
     if (respuesta.status === 429 || respuesta.status >= 500) throw new SinConexion(`Respuesta ${respuesta.status}`)
-    if (!respuesta.ok) throw new ErrorApi(respuesta.status)
+    if (!respuesta.ok) throw new ErrorApi(respuesta.status, (datos as { error?: string }).error)
     return datos as T
   }
 
@@ -66,7 +60,7 @@ export function crearApi(pedir: typeof fetch = fetch.bind(globalThis)): Api {
     clave: async () => (await llamar<{ clave: string }>('GET', 'mapa/clave')).clave,
     abrir: (clave, juntar) => llamar('POST', 'abrir', { clave, juntar }),
     mirar: (clave) => llamar('POST', 'abrir', { clave, mirar: true }),
-    entrarConCuenta: (que) => llamar('POST', 'cuenta', que),
+    entrarConCuenta: (que) => llamar('POST', 'cuenta', { que }),
     salir: () => llamar('POST', 'salir'),
     activarPublico: async () => (await llamar<{ codigo: string }>('PUT', 'mapa/publico')).codigo,
     desactivarPublico: () => llamar('DELETE', 'mapa/publico'),

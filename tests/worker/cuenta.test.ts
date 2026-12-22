@@ -89,14 +89,14 @@ test('con otro mapa en el dispositivo se pregunta, y se puede juntar o usar el d
   await irAGoogle(a, yo)
   await unir(a)
   for (const [cuerpo, esperado] of [
-    [{ usar: true }, ['IT']],
-    [{ juntar: { JP: m('visitado', [], 1) } }, ['IT', 'JP']],
+    [{ que: 'usar' }, ['IT']],
+    [{ que: 'juntar' }, ['IT', 'JP']],
   ] as const) {
     const b = new Navegador()
     await b.crear({ JP: m('visitado', [], 1) })
     const antes = b.cookie
     await irAGoogle(b, yo)
-    expect(await unir(b)).toMatchObject({ estado: 200, datos: { resultado: 'elegir', marcas: { IT: {} } } })
+    expect(await unir(b)).toMatchObject({ estado: 200, datos: { resultado: 'elegir', anterior: antes, marcas: { IT: {} } } })
     expect(b.cookie).toBe(antes)
     const r = await unir(b, cuerpo)
     expect(r.datos.resultado).toBe('abierto')
@@ -105,6 +105,15 @@ test('con otro mapa en el dispositivo se pregunta, y se puede juntar o usar el d
     viejo.cookies.set('__Host-mapa', antes!)
     expect(Object.keys((await viejo.leer()).datos.marcas)).toEqual(['JP'])
   }
+})
+
+test('dos dispositivos que entran a la vez por primera vez acaban en el mismo mapa', async () => {
+  const [a, b, yo] = [new Navegador(), new Navegador(), quien()]
+  await irAGoogle(a, yo)
+  await irAGoogle(b, yo)
+  await Promise.all([unir(a), unir(b)])
+  await a.guardar({ JP: m('visitado', [], 1) })
+  expect((await b.leer()).datos.marcas).toHaveProperty('JP')
 })
 
 test('volver a entrar en el mismo mapa no pregunta ni cambia la clave', async () => {
@@ -190,11 +199,11 @@ test('borrar el mapa borra también la cuenta y los accesos', async () => {
   await unir(b)
   expect((await b.pedir('DELETE', '/api/mapa')).estado).toBe(204)
   expect((await a.leer()).estado).toBe(404)
-  const quedan = await env.BD.prepare('SELECT (SELECT COUNT(*) FROM accesos) + (SELECT COUNT(*) FROM cuentas) AS n').first<{ n: number }>()
+  const sueltos = await env.BD.prepare('SELECT COUNT(*) AS n FROM accesos WHERE mapa NOT IN (SELECT id FROM mapas)').first<{ n: number }>()
+  expect(sueltos?.n).toBe(0)
   const c = new Navegador()
   await irAGoogle(c, yo)
   expect((await unir(c)).datos.marcas).toEqual({})
-  expect(quedan).toBeTruthy()
 })
 
 test('salir quita la clave de este navegador y el mapa sigue en la cuenta', async () => {

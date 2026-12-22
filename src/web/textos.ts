@@ -85,7 +85,8 @@ export const T = {
   aSalvo: 'Tu mapa está a salvo',
   aSalvoDetalle: 'Se guarda solo con cada cambio. En otro móvil u ordenador, pulsa «Entrar con Google» y aparecerá.',
   googleError: 'No se ha podido entrar con Google',
-  googleErrorDetalle: 'Tu mapa sigue aquí, como estaba. Vuelve a intentarlo.',
+  googleCaducado: 'Ha pasado demasiado tiempo',
+  googleErrorDetalle: 'Tu mapa sigue aquí, como estaba. Vuelve a pulsar el botón de Google.',
   cuentaDetalle: (n: number) =>
     `En tu cuenta hay otro mapa, con ${cuantos(n, 'país marcado', 'países marcados')}. Puedes juntarlo con el de aquí o cambiar a él.`,
   usarCuenta: 'Usar el de mi cuenta',

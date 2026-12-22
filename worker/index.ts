@@ -1,5 +1,6 @@
 import { puestos } from '../src/comun/cifras'
 import { esClave } from '../src/comun/clave'
+import { type Entrada, type Leido, SIN_CLAVE, SIN_CUENTA } from '../src/comun/contrato'
 import { juntarMapas, unirCambios, validarMarcas } from '../src/comun/marcas'
 import type { Marcas } from '../src/comun/tipos'
 import * as base from './base'
@@ -45,7 +46,7 @@ async function leerCuerpo(peticion: Request): Promise<Record<string, unknown>> {
   return datos as Record<string, unknown>
 }
 
-const resumen = ({ marcas, publico, conCuenta }: base.Mapa) => ({ marcas, publico, conCuenta })
+const resumen = ({ marcas, publico, conCuenta }: base.Mapa): Leido => ({ marcas, publico, conCuenta })
 
 function exigirMarcas(x: unknown, ahora: number): Marcas {
   const marcas = validarMarcas(x, ahora)
@@ -78,35 +79,31 @@ async function limitar(limite: RateLimit, peticion: Request): Promise<void> {
  */
 async function unirConCuenta(peticion: Request, url: URL, env: Env, ahora: number): Promise<Response> {
   const cuenta = await cuentaRecienEntrada(peticion, url, env)
-  if (!cuenta) throw new Fallo(401, 'sin-cuenta')
-  const { usar, juntar } = await leerCuerpo(peticion)
-  const otras = juntar === undefined ? null : exigirMarcas(juntar, ahora)
+  if (!cuenta) throw new Fallo(401, SIN_CUENTA)
+  const { que } = await leerCuerpo(peticion)
+
+  const entrar = (resultado: 'unido' | 'abierto', mapa: base.Mapa, clave: string) =>
+    responder({ resultado, ...resumen(mapa) } satisfies Entrada, 200, cookie(url, clave), olvidarCuenta(url))
 
   const clave = leerClave(peticion, url)
-  const mio = clave ? await base.buscar(env.BD, await huella(clave)) : null
-  let suyo = await base.mapaDeCuenta(env.BD, cuenta)
-
-  if (!suyo) {
-    const nueva = nuevaClave()
-    const id = mio?.id ?? (await huella(nueva))
-    if (!mio) await base.crear(env.BD, id, {}, ahora)
-    if (await base.unirCuenta(env.BD, cuenta, id, ahora)) {
-      const datos = mio ? { ...resumen(mio), conCuenta: true } : { marcas: {}, publico: null, conCuenta: true }
-      return responder({ resultado: mio ? 'unido' : 'abierto', ...datos }, 200, cookie(url, mio ? clave : nueva), olvidarCuenta(url))
-    }
-    // Otro dispositivo ha entrado a la vez con la misma cuenta: vale el mapa que ha puesto él.
-    if (!mio) await base.borrar(env.BD, id)
-    suyo = await base.mapaDeCuenta(env.BD, cuenta)
-    if (!suyo) throw noExiste()
-  }
-
-  if (mio?.id === suyo.id) return responder({ resultado: 'abierto', ...resumen(suyo) }, 200, cookie(url, clave), olvidarCuenta(url))
-  if (mio && puestos(mio.marcas).length > 0 && usar !== true && !otras) return responder({ resultado: 'elegir', ...resumen(suyo) })
-
-  if (otras) suyo = (await base.cambiar(env.BD, suyo.id, ahora, (actuales) => juntarMapas(actuales, otras, ahora))) ?? suyo
+  const [mio, previo] = await Promise.all([
+    clave ? huella(clave).then((id) => base.buscar(env.BD, id)) : null,
+    base.mapaDeCuenta(env.BD, cuenta),
+  ])
   const nueva = nuevaClave()
-  await base.darAcceso(env.BD, await huella(nueva), suyo.id, ahora)
-  return responder({ resultado: 'abierto', ...resumen(suyo) }, 200, cookie(url, nueva), olvidarCuenta(url))
+  const idNueva = await huella(nueva)
+  // La primera vez, el mapa de la cuenta es el de aquí, o uno vacío si aquí no hay.
+  const suyo = previo ?? (await base.asegurarMapa(env.BD, cuenta, mio?.id ?? idNueva, ahora))
+
+  if (clave && suyo.id === mio?.id) return entrar(previo ? 'abierto' : 'unido', suyo, clave)
+  if (suyo.id === idNueva) return entrar('abierto', suyo, nueva)
+  if (clave && mio && puestos(mio.marcas).length > 0 && que !== 'usar' && que !== 'juntar')
+    return responder({ resultado: 'elegir', anterior: clave, ...resumen(suyo) } satisfies Entrada)
+
+  const juntado = que === 'juntar' && mio ? await base.cambiar(env.BD, suyo.id, ahora, (suyas) => juntarMapas(suyas, mio.marcas, ahora)) : suyo
+  if (!juntado) throw noExiste()
+  await base.darAcceso(env.BD, idNueva, suyo.id, ahora)
+  return entrar('abierto', juntado, nueva)
 }
 
 async function atender(peticion: Request, env: Env): Promise<Response> {
@@ -153,7 +150,7 @@ async function atender(peticion: Request, env: Env): Promise<Response> {
 
   // De aquí en adelante, todo es sobre el mapa propio.
   const clave = leerClave(peticion, url)
-  if (!clave) throw new Fallo(401, 'sin-clave')
+  if (!clave) throw new Fallo(401, SIN_CLAVE)
   const id = await huella(clave)
 
   switch (ruta) {

@@ -7,6 +7,10 @@ export function base64url(bytes: Uint8Array): string {
   return btoa(String.fromCharCode(...bytes)).replaceAll('+', '-').replaceAll('/', '_').replaceAll('=', '')
 }
 
+export function deBase64url(texto: string): Uint8Array<ArrayBuffer> {
+  return Uint8Array.from(atob(texto.replaceAll('-', '+').replaceAll('_', '/')), (c) => c.charCodeAt(0))
+}
+
 /** 128 bits aleatorios en base64url: 22 caracteres. */
 export const nuevaClave = (): string => base64url(crypto.getRandomValues(new Uint8Array(16)))
 

@@ -82,13 +82,22 @@ export async function mapaDeCuenta(bd: D1Database, cuenta: string): Promise<Mapa
   )
 }
 
-/** Une una cuenta a un mapa. Si otro dispositivo se ha adelantado, vale el suyo: devuelve false. */
-export async function unirCuenta(bd: D1Database, cuenta: string, mapa: string, ahora: number): Promise<boolean> {
-  const { meta } = await bd
-    .prepare('INSERT INTO cuentas (id, mapa, creado) VALUES (?, ?, ?) ON CONFLICT (id) DO NOTHING')
-    .bind(cuenta, mapa, ahora)
-    .run()
-  return meta.changes > 0
+/**
+ * Da un mapa a una cuenta que aún no tiene: el que se dice, creándolo vacío si no existe.
+ * Va todo de una vez. Si otro dispositivo se ha adelantado, vale el suyo.
+ */
+export async function asegurarMapa(bd: D1Database, cuenta: string, id: string, ahora: number): Promise<Mapa> {
+  await bd.batch([
+    bd
+      .prepare(
+        "INSERT OR IGNORE INTO mapas (id, marcas, creado, cambiado) SELECT ?1, '{}', ?2, ?2 WHERE NOT EXISTS (SELECT 1 FROM cuentas WHERE id = ?3)",
+      )
+      .bind(id, ahora, cuenta),
+    bd.prepare('INSERT OR IGNORE INTO cuentas (id, mapa, creado) SELECT ?1, id, ?3 FROM mapas WHERE id = ?2').bind(cuenta, id, ahora),
+  ])
+  const mapa = await mapaDeCuenta(bd, cuenta)
+  if (!mapa) throw new Error('La cuenta se ha quedado sin mapa')
+  return mapa
 }
 
 /** Da a otra clave acceso a un mapa que ya existe. */

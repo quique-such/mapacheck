@@ -1,7 +1,8 @@
 import { puestos } from '../comun/cifras'
+import { VUELTA } from '../comun/contrato'
 import type { Almacen } from './almacen'
 import { ErrorApi } from './api'
-import { intentar, ponerSinRed, preguntarMapa } from './dialogos'
+import { alHacer, avisar, avisarSinRed, preguntarMapa } from './dialogos'
 import { h, s } from './dom'
 import { enlacePrivado } from './enlaces'
 import { T } from './textos'
@@ -24,34 +25,27 @@ export function crearCuenta(almacen: Almacen) {
 
   function ver() {
     const ventana = abrirVentana(T.tuCuenta)
-    const salir = () => void intentar(almacen, ventana, async () => (await almacen.salir(), ventana.cerrar()))
-    ventana.poner(parrafo(T.tuCuentaDetalle), botones(boton(T.salir, salir, 'discreto'), boton(T.cerrar, ventana.cerrar)))
-  }
-
-  function avisar(titulo: string, detalle: string) {
-    const ventana = abrirVentana(titulo)
-    ventana.poner(parrafo(detalle), botones(boton(T.cerrar, ventana.cerrar)))
+    ventana.poner(
+      parrafo(T.tuCuentaDetalle),
+      botones(boton(T.salir, alHacer(almacen, ventana, almacen.salir), 'discreto'), boton(T.cerrar, ventana.cerrar)),
+    )
   }
 
   async function unir(): Promise<void> {
     try {
       if (almacen.conexion === 'borrado') almacen.empezarDeCero()
-      const { resultado, marcas } = await almacen.entrarConCuenta()
-      if (resultado === 'unido') avisar(T.aSalvo, T.aSalvoDetalle)
-      if (resultado !== 'elegir') return
-      preguntarMapa(almacen, {
-        detalle: T.cuentaDetalle(puestos(marcas).length),
-        usar: T.usarCuenta,
-        anterior: enlacePrivado(await almacen.clave()),
-        elegir: (juntar) => almacen.entrarConCuenta(juntar ? 'juntar' : 'usar'),
-      })
+      const entrada = await almacen.entrarConCuenta()
+      if (entrada.resultado === 'unido') avisar(T.aSalvo, T.aSalvoDetalle)
+      if (entrada.resultado === 'elegir')
+        preguntarMapa(almacen, {
+          detalle: T.cuentaDetalle(puestos(entrada.marcas).length),
+          usar: T.usarCuenta,
+          anterior: enlacePrivado(entrada.anterior),
+          elegir: almacen.entrarConCuenta,
+        })
     } catch (error) {
-      if (error instanceof ErrorApi) return avisar(T.googleError, T.googleErrorDetalle)
-      const ventana = abrirVentana(T.sinConexion)
-      ponerSinRed(ventana, () => {
-        ventana.cerrar()
-        void unir()
-      })
+      if (error instanceof ErrorApi) avisar(T.googleError, T.googleErrorDetalle)
+      else avisarSinRed(() => void unir())
     }
   }
 
@@ -65,10 +59,10 @@ export function crearCuenta(almacen: Almacen) {
     /** Al volver de Google, la dirección trae una marca que dice cómo ha ido. */
     async terminarEntrada(antes: Promise<void>): Promise<void> {
       const { hash } = location
-      if (hash !== '#google' && hash !== '#google-error') return
+      if (hash !== VUELTA.bien && hash !== VUELTA.mal) return
       history.replaceState(null, '', location.pathname)
       await antes
-      if (hash === '#google') await unir()
+      if (hash === VUELTA.bien) await unir()
       else avisar(T.googleError, T.googleErrorDetalle)
     },
   }

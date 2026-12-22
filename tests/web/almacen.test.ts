@@ -53,6 +53,7 @@ function servidorFalso(inicial: Marcas | null = null) {
         s.mapa = { ...s.mapa, ...cuerpo.marcas }
         return Response.json({ marcas: s.mapa })
       }
+      if (linea === 'POST /api/cuenta') return Response.json({ error: 'sin-cuenta' }, { status: 401 })
       if (linea === 'PUT /api/mapa/publico') return Response.json({ codigo: 'codigo' })
       if (linea === 'GET /api/mapa/clave') return Response.json({ clave: 'clave' })
       if (linea === 'DELETE /api/mapa') {
@@ -273,6 +274,15 @@ test('pedir la clave o el enlace público envía antes lo pendiente', async () =
   s.red = 'caida'
   a.marcar('PT', 'visitado', [])
   await expect(a.activarPublico()).rejects.toThrow()
+})
+
+test('si la entrada con Google caduca, se dice eso y no que falta conexión', async () => {
+  const s = servidorFalso({ JP: m('visitado', [], 5) })
+  const a = abrirPestana(s, storageFalso())
+  await a.iniciar()
+  await expect(a.entrarConCuenta('usar')).rejects.toMatchObject({ status: 401, codigo: 'sin-cuenta' })
+  expect(s.cuantas('POST /api/cuenta')).toBe(1)
+  expect(a.conexion).toBe('guardado')
 })
 
 test('volver a la página sin tener mapa no gasta peticiones', async () => {
