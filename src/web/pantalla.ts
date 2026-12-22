@@ -38,6 +38,8 @@ export function crearPantalla({ cabecera, buscador, pieDePanel, compartir, pie, 
   let modo: Modo = 'globo'
   let ano: number | null = null
   let cifras = calcularCifras(marcas)
+  /** A dónde ir en cuanto cargue el globo, si se ha buscado un país antes. */
+  let destino: string | null = null
   /** Cada vista se prepara la primera vez que se pide. */
   const vistas: Partial<Record<Modo, Vista>> = {}
 
@@ -54,16 +56,11 @@ export function crearPantalla({ cabecera, buscador, pieDePanel, compartir, pie, 
       pintarVisible()
     },
     alReproducir() {
-      const ultimo = Number(new Date().getFullYear())
-      // Si se está viendo todo o el final, se empieza desde el primer viaje.
-      const desde = ano === null || ano >= ultimo ? null : ano
-      tiempo.poner(ano ?? ultimo, true)
-      void viaje.reproducir(marcas, desde, modo !== 'continentes' && !sinMovimiento.matches).catch(() => tiempo.poner(null, false))
+      tiempo.poner(ano, true)
+      // Si falla la carga del mapa, la línea se queda donde estaba.
+      void viaje.reproducir(marcas, ano, modo !== 'continentes' && !sinMovimiento.matches).catch(() => tiempo.poner(ano, false))
     },
-    alPausar() {
-      viaje.pausar()
-      tiempo.poner(ano, false)
-    },
+    alPausar: pausarViaje,
   })
   const viaje = crearViaje({
     dibujar: (trayecto) => vistas[modo]?.ponerTrayecto(trayecto),
@@ -78,6 +75,10 @@ export function crearPantalla({ cabecera, buscador, pieDePanel, compartir, pie, 
       pintarVisible()
     },
   })
+  function pausarViaje() {
+    viaje.pausar()
+    tiempo.poner(ano, false)
+  }
   /** Quita el viaje de en medio, dejando la línea de tiempo donde estaba. */
   function dejarViaje() {
     viaje.olvidar()
@@ -132,7 +133,7 @@ export function crearPantalla({ cabecera, buscador, pieDePanel, compartir, pie, 
       vistas[nombre] ??= await (async () => {
         const opciones = {
           alTocar,
-          alAgarrar: dejarViaje,
+          alAgarrar: pausarViaje,
           alPasar: (que: Senalado | null, donde: { clientX: number; clientY: number }) => rotulo.mostrar(que, donde, cifras),
           alAmpliar: (alMinimo: boolean, alMaximo: boolean) => {
             limites[nombre] = [alMinimo, alMaximo]
@@ -154,6 +155,8 @@ export function crearPantalla({ cabecera, buscador, pieDePanel, compartir, pie, 
     if (nodo.parentNode !== lienzo) lienzo.replaceChildren(nodo)
     ajustarBotones()
     pintarVisible()
+    if (destino) vistas[nombre]!.irA(destino)
+    destino = null
   }
 
   const ampliar = h('div', { class: 'ampliar' }, acercar, alejar, todo)
@@ -187,6 +190,10 @@ export function crearPantalla({ cabecera, buscador, pieDePanel, compartir, pie, 
       pintarListado(listado, marcas, alTocar)
     },
     /** Gira el globo hasta un país. */
-    irA: (codigo: string) => vistas[modo]?.irA(codigo),
+    irA(codigo: string) {
+      const vista = vistas[modo]
+      if (vista) vista.irA(codigo)
+      else destino = codigo
+    },
   }
 }

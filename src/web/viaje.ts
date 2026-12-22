@@ -116,7 +116,9 @@ export function crearViaje({ dibujar, alLlegar, alAcabar }: Avisos) {
         const sitios = new Map(lugares((await cargarGeografia('mapa-ligero')).paises).map((l) => [l.codigo, l.centro]))
         if (mio !== turno) return
         const plan = recorrido(nuevas, (a, b) => geoDistance(sitios.get(a)!, sitios.get(b)!))
-        const hechas = plan.paradas.filter((p) => desdeAno !== null && p.ano <= desdeAno)
+        let hechas = plan.paradas.filter((p) => desdeAno !== null && p.ano <= desdeAno)
+        // Si ya no queda nada por delante, se empieza por el principio.
+        if (hechas.length === plan.paradas.length) [hechas, desdeAno] = [[], null]
         marcas = nuevas
         paradas = plan.paradas.slice(hechas.length)
         siguiente = 0
@@ -128,8 +130,11 @@ export function crearViaje({ dibujar, alLlegar, alAcabar }: Avisos) {
       }
       await seguir()
     },
-    /** Se queda donde está; se puede seguir luego. */
-    pausar: () => void turno++,
+    /** Se queda donde está, para seguir luego. Si ya había acabado, se quita el recorrido. */
+    pausar() {
+      if (paradas.length > 0) turno++
+      else olvidar()
+    },
     olvidar,
   }
 }

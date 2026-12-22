@@ -1,5 +1,5 @@
 import { type Eleccion, type Entrada, type Leido, SIN_CLAVE } from '../comun/contrato'
-import { sonIguales, validarMarcas } from '../comun/marcas'
+import { diceAlgo, sonIguales, validarMarcas } from '../comun/marcas'
 import type { Estado, Estancia, Marca, Marcas } from '../comun/tipos'
 import { type Api, ErrorApi, SinConexion } from './api'
 
@@ -303,7 +303,7 @@ export function crearAlmacen({ api, storage, ahora, candado = (tarea) => tarea()
       return conexion()
     },
     marcar: (codigo, nuevo, anos, estancia) =>
-      anotar(codigo, { estado: nuevo, anos: nuevo === 'quiero' ? [] : anos, ...(nuevo === 'vivido' && estancia && { estancia }) }),
+      anotar(codigo, { estado: nuevo, anos: nuevo === 'quiero' ? [] : anos, ...(nuevo === 'vivido' && diceAlgo(estancia) && { estancia }) }),
     quitar: (codigo) => anotar(codigo, { estado: 'quitado', anos: [] }),
     suscribir(aviso) {
       avisos.add(aviso)

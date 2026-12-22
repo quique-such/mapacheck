@@ -78,3 +78,27 @@ test('donde se ha vivido se dice desde cuándo y hasta cuándo, no los años uno
   await page.getByRole('radio', { name: 'He vivido' }).check({ force: true })
   await expect(page.getByLabel('Desde')).toHaveValue('2019')
 })
+
+test('los desplegables de la estancia no se rehacen al guardarse, y con teclado no se pierde «Hasta»', async ({ page }) => {
+  await page.goto('/')
+  await marcar(page, 'Italia', 'He vivido')
+  await abrirFicha(page, 'Italia')
+  const [desde, hasta] = [page.getByLabel('Desde'), page.getByLabel('Hasta')]
+  await hasta.selectOption('2022')
+  for (const s of [desde, hasta]) await s.evaluate((nodo) => nodo.children[1]!.setAttribute('data-mismo', ''))
+  // Al segundo se guarda en el servidor y la ficha recibe el aviso.
+  await page.waitForTimeout(1500)
+  for (const s of [desde, hasta]) await expect(s.locator('[data-mismo]')).toHaveCount(1)
+
+  await desde.evaluate((nodo: HTMLSelectElement) => {
+    nodo.focus()
+    for (const ano of ['2026', '2025', '2019']) {
+      nodo.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowDown', bubbles: true }))
+      nodo.value = ano
+      nodo.dispatchEvent(new Event('change', { bubbles: true }))
+    }
+  })
+  await page.keyboard.press('Tab')
+  await expect(page.getByRole('dialog')).toContainText('He vivido 2019–2022')
+  await expect(hasta).toHaveValue('2022')
+})

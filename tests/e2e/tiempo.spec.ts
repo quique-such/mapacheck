@@ -80,6 +80,34 @@ test('en el mapa, un vehículo va de un país a otro según el camino', async ({
   await expect(titulo(page)).toContainText('4 países', { timeout: 12_000 })
 })
 
+test('tocar el globo pausa el viaje, y al seguir no se salta ningún país', async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: 'no-preference' })
+  await page.goto('/')
+  for (const nombre of ['Italia', 'Tailandia', 'Japón']) await marcar(page, nombre, 'He estado', [2020])
+  await page.getByRole('button', { name: 'Reproducir mis viajes' }).click()
+  await expect(titulo(page)).toContainText('1 país en')
+  const caja = (await page.locator('.globo').boundingBox())!
+  await page.mouse.move(caja.x + caja.width / 2, caja.y + caja.height / 2)
+  await page.mouse.down()
+  await page.mouse.move(caja.x + caja.width / 2 + 40, caja.y + caja.height / 2, { steps: 4 })
+  await page.mouse.up()
+  const reproducir = page.getByRole('button', { name: 'Reproducir mis viajes' })
+  await expect(reproducir).toBeVisible()
+  await expect(titulo(page)).not.toContainText('3 países')
+  await reproducir.click()
+  await expect(titulo(page)).toContainText('2 países en')
+  await expect(titulo(page)).toContainText('3 países en')
+})
+
+test('desde después del último viaje, reproducir empieza por el principio', async ({ page }) => {
+  await page.goto('/')
+  for (const [nombre, ano] of [['Italia', 2015], ['Japón', 2016], ['Egipto', 2017]] as const) await marcar(page, nombre, 'He estado', [ano])
+  await page.getByRole('slider', { name: 'Línea de tiempo' }).fill('2020')
+  await page.getByRole('button', { name: 'Reproducir mis viajes' }).click()
+  await expect(titulo(page)).toContainText('1 país en')
+  await expect(titulo(page)).toContainText('3 países en')
+})
+
 test('la vista de continentes enseña solo continentes, cada uno de un color', async ({ page }) => {
   await page.goto('/')
   await marcar(page, 'Japón', 'He estado', [2020])

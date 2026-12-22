@@ -233,3 +233,20 @@ test('el cartel del ratón dice siempre lo que hay debajo', async ({ page, isMob
   await page.getByRole('slider', { name: 'Línea de tiempo' }).fill('2016')
   await expect(rotulo).toContainText('Europa1 de 44')
 })
+
+test('si se busca un país antes de que cargue el globo, al cargar gira hasta él', async ({ page }) => {
+  let soltar = () => {}
+  const espera = new Promise<void>((r) => (soltar = r))
+  await page.route('**/mapa-ligero.json', async (ruta) => {
+    await espera
+    await ruta.continue()
+  })
+  await page.goto('/')
+  await marcar(page, 'Brasil')
+  await expect(page.locator('.globo')).toHaveCount(0)
+  soltar()
+  await expect(page.locator('.globo')).toBeVisible()
+  const caja = (await page.locator('.globo').boundingBox())!
+  await page.mouse.click(caja.x + caja.width / 2, caja.y + caja.height / 2)
+  await expect(page.getByRole('dialog', { name: 'Brasil' })).toBeVisible()
+})

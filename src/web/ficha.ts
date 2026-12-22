@@ -8,6 +8,25 @@ import { h } from './dom'
 import { contarEstancia, T } from './textos'
 import { boton, botones } from './ventana'
 
+/**
+ * Llama a `guardar` cuando se ha elegido de verdad. En Windows, un selector cerrado cambia con cada tecla:
+ * con el teclado se espera a Intro o a salir.
+ */
+function alConfirmar(selector: HTMLSelectElement, guardar: () => void) {
+  const confirmar = () => {
+    delete selector.dataset.eligiendo
+    guardar()
+  }
+  selector.addEventListener('pointerdown', () => delete selector.dataset.eligiendo)
+  selector.addEventListener('keydown', (e) => {
+    if (e.key === 'Enter') {
+      if (selector.dataset.eligiendo) confirmar()
+    } else if (e.key !== 'Tab' && e.key !== 'Escape') selector.dataset.eligiendo = 'si'
+  })
+  selector.addEventListener('change', () => !selector.dataset.eligiendo && confirmar())
+  selector.addEventListener('blur', () => selector.dataset.eligiendo && confirmar())
+}
+
 /** La ficha de un país: su estado y sus años. Todo se guarda al momento. */
 export function crearFicha(almacen: Almacen): (codigo: string) => void {
   let codigo = ''
@@ -55,8 +74,9 @@ export function crearFicha(almacen: Almacen): (codigo: string) => void {
   const rotuloAnos = h('h3')
 
   // «He vivido»: desde cuándo y hasta cuándo.
-  const desde = h('select', { onChange: () => cambiarEstancia() })
-  const hasta = h('select', { onChange: () => cambiarEstancia() })
+  const desde = h('select')
+  const hasta = h('select')
+  for (const campo of [desde, hasta]) alConfirmar(campo, () => cambiarEstancia())
   const vivido = h(
     'fieldset',
     { class: 'estancia' },
@@ -75,15 +95,24 @@ export function crearFicha(almacen: Almacen): (codigo: string) => void {
     almacen.marcar(codigo, 'vivido', anosPuestos(), nueva)
   }
   const opcion = (valor: string | number, texto: string) => h('option', { value: valor }, texto)
+  const anosHasta = (primero: number) => {
+    const hoy = new Date().getFullYear()
+    return Array.from({ length: hoy - primero + 1 }, (_, i) => opcion(hoy - i, String(hoy - i)))
+  }
+  desde.append(opcion('', T.desdeSinDecir), opcion('siempre', T.desdeSiempre), ...anosHasta(PRIMER_ANO))
+  /** El primer año que se ofrece en «Hasta»: solo se rehace si cambia, para no cerrarlo mientras se elige. */
+  let primeroHasta = 0
   function pintarEstancia() {
     const actual = estancia() ?? { desde: null, hasta: null }
-    const hoy = new Date().getFullYear()
-    const lista = (primero: number) => Array.from({ length: hoy - primero + 1 }, (_, i) => opcion(hoy - i, String(hoy - i)))
-    desde.replaceChildren(opcion('', T.desdeSinDecir), opcion('siempre', T.desdeSiempre), ...lista(PRIMER_ANO))
-    hasta.replaceChildren(opcion('', T.hastaHoy), ...lista(typeof actual.desde === 'number' ? actual.desde : PRIMER_ANO))
-    desde.value = String(actual.desde ?? '')
-    hasta.value = String(actual.hasta ?? '')
-    const texto = contarEstancia(actual, hoy)
+    const primero = typeof actual.desde === 'number' ? actual.desde : PRIMER_ANO
+    if (primero !== primeroHasta) {
+      primeroHasta = primero
+      hasta.replaceChildren(opcion('', T.hastaHoy), ...anosHasta(primero))
+    }
+    // Mientras se elige con el teclado, lo que se ve aún no está guardado.
+    if (!desde.dataset.eligiendo) desde.value = String(actual.desde ?? '')
+    if (!hasta.dataset.eligiendo) hasta.value = String(actual.hasta ?? '')
+    const texto = contarEstancia(actual, new Date().getFullYear())
     vivido.querySelector('.nota')!.textContent = texto ? `${T.estados.vivido} ${texto}.` : ''
   }
   const quitar = boton(
@@ -106,25 +135,14 @@ export function crearFicha(almacen: Almacen): (codigo: string) => void {
   document.body.append(dialogo)
 
   function selectorDeAno(puestos: number[]): HTMLSelectElement {
-    // En Windows, un selector cerrado cambia con cada tecla: con el teclado se espera a Intro o a salir.
-    let conTeclado = false
-    const guardar = () => {
+    const selector = h('select', { 'aria-label': T.anadirAno })
+    alConfirmar(selector, () => {
       const ano = Number(selector.value)
       if (!ano) return
       const teniaFoco = document.activeElement === selector
       selector.value = ''
       cambiarAnos((actuales) => [...actuales.filter((x) => x !== ano), ano])
       if (teniaFoco) anos.querySelector('select')?.focus()
-    }
-    const selector = h('select', {
-      'aria-label': T.anadirAno,
-      onPointerdown: () => (conTeclado = false),
-      onKeydown: (e: KeyboardEvent) => {
-        if (e.key === 'Enter') guardar()
-        else conTeclado = true
-      },
-      onChange: () => !conTeclado && guardar(),
-      onBlur: guardar,
     })
     selector.append(h('option', { value: '' }, T.anadirAnoVacio))
     for (let ano = new Date().getFullYear(); ano >= PRIMER_ANO; ano--)

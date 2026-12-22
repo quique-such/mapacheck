@@ -16,6 +16,9 @@ const esObjeto = (x: unknown): x is Record<string, unknown> =>
 
 const esAno = (x: unknown): x is number => Number.isInteger(x) && (x as number) >= PRIMER_ANO
 
+/** Una estancia sin «desde» ni «hasta» es como no tenerla. */
+export const diceAlgo = (x: Estancia | undefined): x is Estancia => x !== undefined && (x.desde !== null || x.hasta !== null)
+
 /** Devuelve la estancia limpia, o undefined si no vale. */
 function validarEstancia(x: unknown, maximo: number): Estancia | undefined {
   if (!esObjeto(x)) return undefined
@@ -45,7 +48,7 @@ function validarMarca(x: unknown, ahora: number | null): Marca | null {
     estado: estado as Marca['estado'],
     anos: limpios,
     cambiado: ahora === null ? cambiado : Math.min(cambiado, ahora),
-    ...(estancia && { estancia }),
+    ...(diceAlgo(estancia) && { estancia }),
   }
 }
 
@@ -101,7 +104,7 @@ export function juntarMapas(este: Marcas, otro: Marcas, ahora: number): Marcas {
     const mia = este[codigo]
     const estado = mia && FUERZA[mia.estado] >= FUERZA[suya.estado] ? mia.estado : suya.estado
     const anos = ordenar([...(mia?.anos ?? []), ...suya.anos])
-    const estancia = estado === 'vivido' ? (mia?.estancia ?? suya.estancia) : undefined
+    const estancia = estado === 'vivido' ? [mia?.estancia, suya.estancia].find(diceAlgo) : undefined
     const junta: Marca = { estado, anos, cambiado: ahora, ...(estancia && { estancia }) }
     if (!mia || contenido(mia) !== contenido(junta)) juntas[codigo] = junta
   }
