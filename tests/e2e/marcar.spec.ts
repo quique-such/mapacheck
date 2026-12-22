@@ -113,3 +113,18 @@ test('el pasaporte pone un sello por viaje', async ({ page }) => {
   await expect(pasaporte.getByRole('listitem')).toHaveText(['Italia 2025', 'Italia 2019'])
   await expect(pasaporte).toContainText('El último viaje, Italia en 2025')
 })
+
+for (const ancho of [360, 700, 900, 1000, 1180, 1210, 1440])
+  test(`a ${ancho} px de ancho no se pisa nada`, async ({ page }) => {
+    await page.setViewportSize({ width: ancho, height: 800 })
+    await page.goto('/')
+    await marcar(page, 'Italia', 'He estado', [2019])
+    const pisados = await page.evaluate(() => {
+      const cajas = ['.modos', '.tiempo', '.panel', '.zona', '.cabecera', '.pasaporte'].map((s) => [s, document.querySelector(s)!.getBoundingClientRect()] as const)
+      return cajas.flatMap(([a, x], i) =>
+        cajas.slice(i + 1).flatMap(([b, y]) => (x.left < y.right - 1 && y.left < x.right - 1 && x.top < y.bottom - 1 && y.top < x.bottom - 1 ? [`${a} y ${b}`] : [])),
+      )
+    })
+    expect(pisados).toEqual([])
+    expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBeLessThanOrEqual(0)
+  })

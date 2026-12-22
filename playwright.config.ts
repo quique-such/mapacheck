@@ -1,4 +1,4 @@
-import { defineConfig } from '@playwright/test'
+import { defineConfig, devices } from '@playwright/test'
 
 // Con COMPILADA=1 se prueba lo que se publica, con sus cabeceras de seguridad.
 const compilada = Boolean(process.env.COMPILADA)
@@ -15,6 +15,8 @@ export default defineConfig({
   projects: [
     { name: 'ordenador', use: { viewport: { width: 1280, height: 800 } } },
     { name: 'movil', use: { viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true } },
+    // El motor de Safari.
+    { name: 'iphone', use: devices['iPhone 15'] },
   ],
   webServer: [
     { command: 'node tests/e2e/google-falso.mjs', url: 'http://localhost:5300', reuseExistingServer: true },

@@ -1,4 +1,5 @@
-import { geoContains, geoDistance, geoGraticule10, geoOrthographic, geoPath } from 'd3-geo'
+import { geoCentroid, geoContains, geoDistance, geoGraticule10, geoOrthographic, geoPath } from 'd3-geo'
+import type { Feature, Polygon } from 'geojson'
 import { estadoVisible, viajes } from '../comun/cifras'
 import type { Marcas } from '../comun/tipos'
 import { h } from './dom'
@@ -15,6 +16,9 @@ const CASA: [number, number] = [8, 28]
 
 type Giro = [number, number]
 
+/** Más de 2 no se nota y cuesta el doble de dibujar. */
+const densidadDe = () => Math.min(2, devicePixelRatio)
+
 /** Dónde mirar al empezar: donde se ha vivido o, si no, el último viaje. */
 function casaDe(marcas: Marcas): string | undefined {
   return Object.keys(marcas).find((c) => estadoVisible(marcas[c]) === 'vivido') ?? viajes(marcas)[0]?.codigo
@@ -30,6 +34,16 @@ export function crearGlobo(geografia: Geografia, { alTocar, alAmpliar }: Opcione
     const borde = forma ? Math.max(...forma.coordinates[0]!.map((p) => geoDistance(centro, p as [number, number]))) : 0
     return { codigo, centro, medida: borde * 2 }
   })
+  // Cada isla por separado, para no dibujar las que están detrás ni las que no llegan a verse.
+  const trozos = geografia.paises.flatMap((f) => {
+    const { geometry } = f
+    const poligonos = geometry.type === 'MultiPolygon' ? geometry.coordinates : geometry.type === 'Polygon' ? [geometry.coordinates] : []
+    return poligonos.map((coordinates) => {
+      const forma: Feature<Polygon> = { type: 'Feature', id: f.id!, properties: null, geometry: { type: 'Polygon', coordinates } }
+      const centro = geoCentroid(forma)
+      return { forma, centro, alcance: Math.max(...coordinates[0]!.map((p) => geoDistance(centro, p as [number, number]))) }
+    })
+  })
   const centros = new Map(sitios.map((s) => [s.codigo, s.centro]))
   const sinMovimiento = matchMedia('(prefers-reduced-motion: reduce)').matches
 
@@ -40,13 +54,18 @@ export function crearGlobo(geografia: Geografia, { alTocar, alAmpliar }: Opcione
   let relleno = rellenos({}, false)
   let tocado = false
   let fotograma = 0
+  let animando = false
 
-  const proyeccion = geoOrthographic().clipAngle(90)
+  // Un dedo gira; dos dedos amplían. En vertical y sin ampliar, el dedo desplaza la página.
+  const dedos = new Map<number, { x: number; y: number }>()
+
+  // Sin precisión añadida: los tramos de los países ya son cortos, y así gira mucho más fluido.
+  const proyeccion = geoOrthographic().clipAngle(90).precision(0)
   const radio = () => (Math.min(ancho, alto) / 2 - MARGEN) * ampliacion
 
   function dibujar() {
     if (ancho === 0 || lienzo.offsetParent === null) return
-    const densidad = devicePixelRatio
+    const densidad = densidadDe()
     ctx.setTransform(densidad, 0, 0, densidad, 0, 0)
     ctx.clearRect(0, 0, ancho, alto)
     const r = radio()
@@ -61,7 +80,11 @@ export function crearGlobo(geografia: Geografia, { alTocar, alAmpliar }: Opcione
     ctx.lineWidth = 0.6
     ctx.strokeStyle = colores.raya
     ctx.stroke()
-    pintarPaises(ctx, geografia, proyeccion, relleno, colores)
+    const frente = mirando()
+    // Mientras gira no se dibujan las islas más pequeñas: así va fluido en el móvil. Al parar, vuelven.
+    const minimo = dedos.size > 0 || animando ? 2.5 : 0.6
+    const visibles = trozos.filter((t) => t.alcance * r > minimo && geoDistance(t.centro, frente) - t.alcance < Math.PI / 2)
+    pintarPaises(ctx, { paises: visibles.map((t) => t.forma), disputas: geografia.disputas }, proyeccion, relleno, colores)
     for (const { codigo, centro, medida } of sitios) {
       if (medida * r >= PEQUENO || !deCara(centro)) continue
       const [x, y] = proyeccion(centro)!
@@ -82,18 +105,20 @@ export function crearGlobo(geografia: Geografia, { alTocar, alAmpliar }: Opcione
   let movimiento = 0
   function animar(paso: (transcurrido: number) => boolean) {
     const suyo = ++movimiento
+    animando = true
     let inicio: number | null = null
     const seguir = (ahora: number) => {
       if (suyo !== movimiento) return
-      const otra = paso(ahora - (inicio ??= ahora))
+      animando = paso(ahora - (inicio ??= ahora))
       dibujar()
-      if (otra) requestAnimationFrame(seguir)
+      if (animando) requestAnimationFrame(seguir)
     }
     requestAnimationFrame(seguir)
   }
 
   function parar() {
     tocado = true
+    animando = false
     movimiento++
   }
 
@@ -122,8 +147,6 @@ export function crearGlobo(geografia: Geografia, { alTocar, alAmpliar }: Opcione
     })
   }
 
-  // Un dedo gira; dos dedos amplían. En vertical y sin ampliar, el dedo desplaza la página.
-  const dedos = new Map<number, { x: number; y: number }>()
   let arrastrado = 0
   let separacion = 0
   const separados = () => {
@@ -158,6 +181,7 @@ export function crearGlobo(geografia: Geografia, { alTocar, alAmpliar }: Opcione
   const soltar = (e: PointerEvent) => {
     dedos.delete(e.pointerId)
     separacion = 0
+    repintar()
   }
   lienzo.addEventListener('pointercancel', soltar)
   lienzo.addEventListener('pointerup', (e) => {
@@ -200,8 +224,8 @@ export function crearGlobo(geografia: Geografia, { alTocar, alAmpliar }: Opcione
     if (caja.width === 0) return
     ancho = caja.width
     alto = caja.height
-    lienzo.width = Math.round(ancho * devicePixelRatio)
-    lienzo.height = Math.round(alto * devicePixelRatio)
+    lienzo.width = Math.round(ancho * densidadDe())
+    lienzo.height = Math.round(alto * densidadDe())
     dibujar()
   }).observe(lienzo)
 

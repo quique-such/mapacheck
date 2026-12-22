@@ -24,8 +24,8 @@ export function crearPanel(enBlanco: { titulo: string; detalle: string }, pie: H
     pintar(visibles: Marcas, cifras: Cifras) {
       const textos = resumir(cifras) ?? enBlanco
       // «12 países en…»: la cifra va grande y el resto, debajo.
-      const [, numero, resto] = /^(\d+)(.*)$/s.exec(textos.titulo) ?? [null, null, textos.titulo]
-      titulo.replaceChildren(...(numero ? [h('b', {}, numero)] : []), h('span', {}, resto!))
+      const [, numero, resto] = /^(\d+)\s(.*)$/s.exec(textos.titulo) ?? [null, null, textos.titulo]
+      titulo.replaceChildren(...(numero ? [h('b', {}, numero), ' '] : []), h('span', {}, resto!))
       detalle.textContent = textos.detalle
       const porEstado = contarEstados(visibles)
       ESTADOS.forEach((e, i) => (cuentas[i]!.textContent = String(porEstado[e])))

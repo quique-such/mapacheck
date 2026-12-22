@@ -26,7 +26,9 @@ test('los viajes salen del más reciente al más antiguo, sin los de «quiero ir
   ])
 })
 
-test('cuenta los países de cada estado', () => {
+test('cuenta los países de cada estado, y lo visitado cuadra con el total', () => {
   const x = { IT: m('visitado'), GL: m('visitado'), ES: m('vivido'), JP: m('quiero'), FR: m('quitado') }
-  expect(contarEstados(x)).toEqual({ visitado: 2, vivido: 1, quiero: 1 })
+  expect(contarEstados(x)).toEqual({ visitado: 1, vivido: 1, quiero: 1 })
+  expect(calcularCifras(x).paises).toBe(2)
+  expect(contarEstados({ GL: m('quiero') }).quiero).toBe(1)
 })

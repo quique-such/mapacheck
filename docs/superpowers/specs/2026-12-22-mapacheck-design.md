@@ -171,3 +171,14 @@ Enrique quiere que su mapa se guarde siempre, sin depender del QR ni del enlace.
 - **Cada dispositivo recibe su propia clave,** que abre el mismo mapa. Las claves de los demás no se conocen ni se tocan.
 - **Formas que se valoraron:** Google (elegida) o Face ID/huella, que no encuentra el mapa si se mezclan dispositivos de Apple y de Google.
 - Al borrar el mapa se borra también la unión con la cuenta. Hay una página de privacidad, que Google exige.
+
+## Rediseño (elegido por Enrique el 22-12-2026)
+
+El primer aspecto, de mapa mudo del cole, no le convencía. Pidió basarlo en been, Countries Been, DataViz Dojo, BuscoUnViaje y GlobeTrekkr. Entre dos propuestas eligió **la estructura de la oscura con los colores de la clara**. Esto sustituye a lo anterior donde no coincida.
+
+- **El globo es lo primero que se ve,** ocupa la pantalla y gira. Al buscar un país, gira hasta él. También hay mapa plano y vista de continentes.
+- **Un color por estado:** coral para «he estado», más oscuro para «he vivido» y más pálido para «quiero ir». Fondo blanco y mar azul claro, sin modo oscuro.
+- **Estadísticas siempre a la vista:** total, cuenta por estado y progreso por continente.
+- **Pasaporte:** un sello por cada viaje con año. La imagen para compartir es el pasaporte.
+- **Listado en tarjetas** con bandera, agrupado por continente.
+- **Para después:** regiones y ciudades.

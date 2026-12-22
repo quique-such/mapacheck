@@ -48,9 +48,13 @@ export function calcularCifras(marcas: Marcas): Cifras {
   }
 }
 
+/** Lo visitado y lo vivido suman el total de países, así que ahí no entran los otros destinos. */
 export function contarEstados(marcas: Marcas): Record<Estado, number> {
   const cuentas: Record<Estado, number> = { visitado: 0, vivido: 0, quiero: 0 }
-  for (const codigo of puestos(marcas)) cuentas[estadoVisible(marcas[codigo])!]++
+  for (const codigo of puestos(marcas)) {
+    const estado = estadoVisible(marcas[codigo])!
+    if (estado === 'quiero' || PAIS.get(codigo)?.cuenta) cuentas[estado]++
+  }
   return cuentas
 }
 
