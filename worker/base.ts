@@ -5,17 +5,21 @@ export interface Mapa {
   publico: string | null
   marcas: Marcas
   version: number
+  conCuenta: boolean
 }
 
-type Fila = Omit<Mapa, 'marcas'> & { marcas: string }
+type Fila = Omit<Mapa, 'marcas' | 'conCuenta'> & { marcas: string; conCuenta: number }
 
 const INTENTOS = 3
-const CAMPOS = 'id, publico, marcas, version'
+const CAMPOS = 'id, publico, marcas, version, EXISTS (SELECT 1 FROM cuentas WHERE mapa = mapas.id) AS conCuenta'
+/** El mapa que abre una clave: el suyo, o el de la cuenta con la que se entró en ese dispositivo. */
+const CUAL = 'id = COALESCE((SELECT mapa FROM accesos WHERE id = ?1), ?1)'
 
-const aMapa = (fila: Fila | null): Mapa | null => fila && { ...fila, marcas: JSON.parse(fila.marcas) as Marcas }
+const aMapa = (fila: Fila | null): Mapa | null =>
+  fila && { ...fila, marcas: JSON.parse(fila.marcas) as Marcas, conCuenta: fila.conCuenta === 1 }
 
 export async function buscar(bd: D1Database, id: string): Promise<Mapa | null> {
-  return aMapa(await bd.prepare(`SELECT ${CAMPOS} FROM mapas WHERE id = ?`).bind(id).first<Fila>())
+  return aMapa(await bd.prepare(`SELECT ${CAMPOS} FROM mapas WHERE ${CUAL}`).bind(id).first<Fila>())
 }
 
 export async function buscarPublico(bd: D1Database, codigo: string): Promise<Mapa | null> {
@@ -45,7 +49,7 @@ export async function cambiar(
     const marcas = cambio(mapa.marcas)
     const { meta } = await bd
       .prepare('UPDATE mapas SET marcas = ?, version = version + 1, cambiado = ? WHERE id = ? AND version = ?')
-      .bind(JSON.stringify(marcas), ahora, id, mapa.version)
+      .bind(JSON.stringify(marcas), ahora, mapa.id, mapa.version)
       .run()
     if (meta.changes > 0) return { ...mapa, marcas, version: mapa.version + 1 }
   }
@@ -55,18 +59,39 @@ export async function cambiar(
 /** Activa el enlace público si no lo estaba y devuelve su código. */
 export async function publicar(bd: D1Database, id: string, codigo: string): Promise<string | null> {
   const fila = await bd
-    .prepare('UPDATE mapas SET publico = COALESCE(publico, ?) WHERE id = ? RETURNING publico')
-    .bind(codigo, id)
+    .prepare(`UPDATE mapas SET publico = COALESCE(publico, ?2) WHERE ${CUAL} RETURNING publico`)
+    .bind(id, codigo)
     .first<{ publico: string }>()
   return fila?.publico ?? null
 }
 
 export async function despublicar(bd: D1Database, id: string): Promise<boolean> {
-  const { meta } = await bd.prepare('UPDATE mapas SET publico = NULL WHERE id = ?').bind(id).run()
+  const { meta } = await bd.prepare(`UPDATE mapas SET publico = NULL WHERE ${CUAL}`).bind(id).run()
   return meta.changes > 0
 }
 
 export async function borrar(bd: D1Database, id: string): Promise<boolean> {
-  const { meta } = await bd.prepare('DELETE FROM mapas WHERE id = ?').bind(id).run()
+  // Sus accesos y su cuenta se van con él.
+  const fila = await bd.prepare(`DELETE FROM mapas WHERE ${CUAL} RETURNING id`).bind(id).first()
+  return fila !== null
+}
+
+export async function mapaDeCuenta(bd: D1Database, cuenta: string): Promise<Mapa | null> {
+  return aMapa(
+    await bd.prepare(`SELECT ${CAMPOS} FROM mapas WHERE id = (SELECT mapa FROM cuentas WHERE id = ?)`).bind(cuenta).first<Fila>(),
+  )
+}
+
+/** Une una cuenta a un mapa. Si otro dispositivo se ha adelantado, vale el suyo: devuelve false. */
+export async function unirCuenta(bd: D1Database, cuenta: string, mapa: string, ahora: number): Promise<boolean> {
+  const { meta } = await bd
+    .prepare('INSERT INTO cuentas (id, mapa, creado) VALUES (?, ?, ?) ON CONFLICT (id) DO NOTHING')
+    .bind(cuenta, mapa, ahora)
+    .run()
   return meta.changes > 0
+}
+
+/** Da a otra clave acceso a un mapa que ya existe. */
+export async function darAcceso(bd: D1Database, id: string, mapa: string, ahora: number): Promise<void> {
+  await bd.prepare('INSERT INTO accesos (id, mapa, creado) VALUES (?, ?, ?)').bind(id, mapa, ahora).run()
 }

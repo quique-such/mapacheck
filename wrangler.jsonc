@@ -14,5 +14,7 @@
     { "name": "LIMITE_CREAR", "namespace_id": "1001", "simple": { "limit": 10, "period": 60 } },
     { "name": "LIMITE_API", "namespace_id": "1002", "simple": { "limit": 120, "period": 60 } }
   ],
+  // El identificador de Google es público; su secreto se guarda aparte, con `wrangler secret put GOOGLE_SECRETO`.
+  "vars": { "GOOGLE_ID": "" },
   "observability": { "enabled": false }
 }

@@ -3,12 +3,13 @@ import { puestos } from '../comun/cifras'
 import { esClave } from '../comun/clave'
 import type { Almacen } from './almacen'
 import { type Api, ErrorApi, SinConexion } from './api'
+import { intentar, ponerSinRed, preguntarMapa } from './dialogos'
 import { h, s } from './dom'
 import { compartir, crearImagen, puedeCompartir } from './imagen'
 import { T } from './textos'
 import { abrirVentana, boton, botones, campoEnlace, parrafo, type Ventana } from './ventana'
 
-const enlacePrivado = (clave: string): string => `${location.origin}/#clave=${clave}`
+export const enlacePrivado = (clave: string): string => `${location.origin}/#clave=${clave}`
 
 function codigoQr(texto: string): SVGSVGElement {
   const { data, size } = encode(texto, { border: 0 })
@@ -20,26 +21,12 @@ function codigoQr(texto: string): SVGSVGElement {
   )
 }
 
-function ponerSinRed(ventana: Ventana, otraVez: () => void) {
-  ventana.poner(parrafo(T.sinRed, 'fallo'), botones(boton(T.cerrar, ventana.cerrar, 'discreto'), boton(T.reintentar, otraVez)))
-}
-
 export function crearEnlaces(almacen: Almacen, api: Api) {
   let aviso: Ventana | null = null
 
-  /** Hace algo que necesita el servidor; si falla, lo dice en la ventana y deja volver a intentarlo. */
-  async function intentar(ventana: Ventana, tarea: () => Promise<void>, otraVez: () => void = () => void intentar(ventana, tarea)) {
-    try {
-      await tarea()
-    } catch {
-      if (almacen.conexion === 'borrado') ventana.cerrar()
-      else ponerSinRed(ventana, otraVez)
-    }
-  }
-
   function privado() {
     const ventana = abrirVentana(T.otroDispositivo)
-    void intentar(ventana, async () => {
+    void intentar(almacen, ventana, async () => {
       const enlace = enlacePrivado(await almacen.clave())
       ventana.poner(
         parrafo(T.otroDispositivoDetalle),
@@ -70,6 +57,7 @@ export function crearEnlaces(almacen: Almacen, api: Api) {
     const imagen = h('div', { class: 'imagen' }, previa, botones(compartirla))
     const cambiar = (tarea: () => Promise<unknown>) => () =>
       void intentar(
+        almacen,
         ventana,
         async () => {
           await tarea()
@@ -96,7 +84,7 @@ export function crearEnlaces(almacen: Almacen, api: Api) {
 
   function borrar() {
     const ventana = abrirVentana(T.borrar)
-    const confirmar = () => void intentar(ventana, async () => (await almacen.borrar(), ventana.cerrar()))
+    const confirmar = () => void intentar(almacen, ventana, async () => (await almacen.borrar(), ventana.cerrar()))
     ventana.poner(
       parrafo(T.borrarDetalle),
       botones(boton(T.borrarSi, confirmar, 'discreto'), boton(T.cancelar, ventana.cerrar)),
@@ -108,26 +96,10 @@ export function crearEnlaces(almacen: Almacen, api: Api) {
     ventana.poner(parrafo(T.enlaceMaloDetalle), botones(boton(T.cerrar, ventana.cerrar)))
   }
 
-  function preguntar(clave: string, anterior: string, paises: number) {
-    const ventana = abrirVentana(T.yaTienes)
-    const elegir = (juntar: boolean) => () =>
-      void intentar(ventana, async () => (await almacen.abrir(clave, juntar), ventana.cerrar()))
-    ventana.poner(
-      parrafo(T.yaTienesDetalle(paises)),
-      parrafo(T.yaTienesAnterior),
-      campoEnlace(T.enlacePrivado, enlacePrivado(anterior)),
-      botones(
-        boton(T.dejarlo, ventana.cerrar, 'discreto'),
-        boton(T.usarEnlace, elegir(false)),
-        boton(T.juntar, elegir(true)),
-      ),
-    )
-  }
-
   /** Aquí no hay mapa, pero el enlace puede ser de otra persona: que se sepa antes de marcar nada en él. */
   function confirmar(clave: string, paises: number) {
     const ventana = abrirVentana(T.abrirMapa)
-    const abrir = () => void intentar(ventana, async () => (await almacen.abrir(clave, false), ventana.cerrar()))
+    const abrir = () => void intentar(almacen, ventana, async () => (await almacen.abrir(clave, false), ventana.cerrar()))
     ventana.poner(
       parrafo(T.abrirMapaDetalle(paises)),
       botones(boton(T.hacerElMio, ventana.cerrar, 'discreto'), boton(T.abrirMapaSi, abrir)),
@@ -145,7 +117,13 @@ export function crearEnlaces(almacen: Almacen, api: Api) {
       if (almacen.conexion === 'borrado') almacen.empezarDeCero()
       if (puestos(almacen.marcas).length === 0) return confirmar(clave, paises)
       const actual = await almacen.clave()
-      if (actual !== clave) preguntar(clave, actual, paises)
+      if (actual === clave) return
+      preguntarMapa(almacen, {
+        detalle: T.yaTienesDetalle(paises),
+        usar: T.usarEnlace,
+        anterior: enlacePrivado(actual),
+        elegir: (juntar) => almacen.abrir(clave, juntar),
+      })
     } catch (error) {
       if (error instanceof ErrorApi) return enlaceMalo()
       if (almacen.conexion === 'borrado') return abrirClave(clave)

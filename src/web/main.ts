@@ -5,6 +5,7 @@ import type { Marcas } from '../comun/tipos'
 import { crearAlmacen } from './almacen'
 import { crearApi, ErrorApi } from './api'
 import { crearBuscador } from './buscador'
+import { crearCuenta } from './cuenta'
 import { h } from './dom'
 import { crearEnlaces } from './enlaces'
 import { crearFicha } from './ficha'
@@ -32,9 +33,10 @@ function mapaPropio() {
   })
   const abrirFicha = crearFicha(almacen)
   const enlaces = crearEnlaces(almacen, api)
+  const cuenta = crearCuenta(almacen)
   const conexion = h('p', { class: 'conexion', role: 'status' })
   const pantalla = crearPantalla({
-    cabecera: conexion,
+    cabecera: h('div', { class: 'cabecera-lado' }, conexion, cuenta.lugar),
     medio: crearBuscador(() => almacen.marcas, abrirFicha),
     pie: enlaces.botones,
     alTocar: abrirFicha,
@@ -43,6 +45,7 @@ function mapaPropio() {
   let pintadas: Marcas | null = null
   function pintar() {
     enlaces.pintar()
+    cuenta.pintar()
     // Muchos avisos solo cambian el estado de la conexión: no hace falta rehacer el mapa y el listado.
     if (almacen.marcas !== pintadas) pantalla.pintar((pintadas = almacen.marcas))
     conexion.textContent = Object.keys(almacen.marcas).length > 0 ? T.conexion[almacen.conexion] : ''
@@ -52,7 +55,9 @@ function mapaPropio() {
   app.append(...pantalla.nodos)
   almacen.suscribir(pintar)
   pintar()
-  void enlaces.abrirDesdeUrl(almacen.iniciar())
+  const inicio = almacen.iniciar()
+  void enlaces.abrirDesdeUrl(inicio)
+  void cuenta.terminarEntrada(inicio)
 
   window.addEventListener('hashchange', () => void enlaces.abrirDesdeUrl())
   window.addEventListener('storage', () => almacen.otraPestana())

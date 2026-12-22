@@ -1,6 +1,6 @@
 import { validarMarcas } from '../comun/marcas'
 import type { Estado, Marca, Marcas } from '../comun/tipos'
-import { type Api, ErrorApi, SinConexion } from './api'
+import { type Api, type Entrada, ErrorApi, type Leido, SinConexion } from './api'
 
 export type Conexion = 'guardado' | 'guardando' | 'sin-conexion' | 'borrado'
 
@@ -8,6 +8,7 @@ export interface Almacen {
   readonly marcas: Marcas
   readonly publico: string | null
   readonly conexion: Conexion
+  readonly conCuenta: boolean
   marcar(codigo: string, estado: Estado, anos: number[]): void
   quitar(codigo: string): void
   suscribir(aviso: () => void): () => void
@@ -25,6 +26,10 @@ export interface Almacen {
   clave(): Promise<string>
   activarPublico(): Promise<string>
   desactivarPublico(): Promise<void>
+  /** Al volver de Google. Sin decir qué hacer, puede contestar «elegir». */
+  entrarConCuenta(que?: 'usar' | 'juntar'): Promise<Entrada>
+  /** Quita el mapa de este navegador; sigue en la cuenta. */
+  salir(): Promise<void>
   empezarDeCero(): void
   borrar(): Promise<void>
 }
@@ -34,6 +39,7 @@ interface Guardado {
   /** Países cambiados aquí que el servidor aún no tiene. */
   pendientes: string[]
   publico: string | null
+  conCuenta: boolean
   /** El mapa ya existe en el servidor y este navegador tiene su clave. */
   conServidor: boolean
 }
@@ -50,7 +56,7 @@ const LLAVE = 'mapacheck'
 const ESPERA_ENVIO = 1000
 const REINTENTOS = [5, 15, 60, 300].map((s) => s * 1000)
 
-const vacio = (): Guardado => ({ marcas: {}, pendientes: [], publico: null, conServidor: false })
+const vacio = (): Guardado => ({ marcas: {}, pendientes: [], publico: null, conCuenta: false, conServidor: false })
 
 const elegir = (marcas: Marcas, codigos: string[]): Marcas =>
   Object.fromEntries(codigos.flatMap((c) => (marcas[c] ? [[c, marcas[c]]] : [])))
@@ -96,6 +102,7 @@ export function crearAlmacen({ api, storage, ahora, candado = (tarea) => tarea()
         marcas,
         pendientes: (datos.pendientes ?? []).filter((c) => c in marcas),
         publico: datos.publico ?? null,
+        conCuenta: datos.conCuenta === true,
         conServidor: datos.conServidor === true,
       }
     } catch {
@@ -171,24 +178,24 @@ export function crearAlmacen({ api, storage, ahora, candado = (tarea) => tarea()
   }
 
   /** Lo que dice el servidor vale, salvo en lo que se ha cambiado aquí después de enviarlo. */
-  function recibir(marcas: Marcas, enviadas: Marcas, publico = estado.publico) {
+  function recibir(marcas: Marcas, enviadas: Marcas, { publico, conCuenta }: Omit<Leido, 'marcas'> = estado) {
     actualizar((actual) => {
       const pendientes = actual.pendientes.filter((c) => enviadas[c]?.cambiado !== actual.marcas[c]?.cambiado)
-      return { marcas: { ...marcas, ...elegir(actual.marcas, pendientes) }, pendientes, publico, conServidor: true }
+      return { marcas: { ...marcas, ...elegir(actual.marcas, pendientes) }, pendientes, publico, conCuenta, conServidor: true }
     })
   }
 
   async function traer(): Promise<void> {
     try {
-      const { marcas, publico } = await api.leer()
-      recibir(marcas, {}, publico)
+      const leido = await api.leer()
+      recibir(leido.marcas, {}, leido)
     } catch (error) {
       if (!esEstado(error, 401, 404)) throw error
       ponerseAlDia()
       if (estado.conServidor) {
         if (esEstado(error, 404)) throw error
         // Se ha perdido la cookie: lo de aquí pasa a ser un mapa nuevo.
-        actualizar(({ marcas }) => ({ marcas, pendientes: Object.keys(marcas), publico: null, conServidor: false }))
+        actualizar(({ marcas }) => ({ marcas, pendientes: Object.keys(marcas), publico: null, conCuenta: false, conServidor: false }))
       }
     }
     comprobado = true
@@ -256,6 +263,13 @@ export function crearAlmacen({ api, storage, ahora, candado = (tarea) => tarea()
       return (hecho as { valor: T }).valor
     })
 
+  function cambiarDeMapa(leido: Leido, enviadas: Marcas) {
+    comprobado = true
+    fallos = 0
+    recibir(leido.marcas, enviadas, leido)
+    if (estado.pendientes.length > 0) programar(ESPERA_ENVIO)
+  }
+
   function anotar(codigo: string, marca: Omit<Marca, 'cambiado'>) {
     if (borrado) return
     actualizar((actual) => {
@@ -278,6 +292,9 @@ export function crearAlmacen({ api, storage, ahora, candado = (tarea) => tarea()
     get publico() {
       return estado.publico
     },
+    get conCuenta() {
+      return estado.conCuenta
+    },
     get conexion() {
       return conexion()
     },
@@ -297,11 +314,19 @@ export function crearAlmacen({ api, storage, ahora, candado = (tarea) => tarea()
     abrir: (clave, juntar) =>
       enCola(async () => {
         const enviadas = estado.marcas
-        const { marcas, publico } = await api.abrir(clave, juntar ? enviadas : undefined)
-        comprobado = true
-        fallos = 0
-        recibir(marcas, enviadas, publico)
-        if (estado.pendientes.length > 0) programar(ESPERA_ENVIO)
+        cambiarDeMapa(await api.abrir(clave, juntar ? enviadas : undefined), enviadas)
+      }),
+    entrarConCuenta: (que) =>
+      conTodoEnviado(async () => {
+        const enviadas = estado.marcas
+        const entrada = await api.entrarConCuenta(que === 'usar' ? { usar: true } : que === 'juntar' ? { juntar: enviadas } : {})
+        if (entrada.resultado !== 'elegir') cambiarDeMapa(entrada, enviadas)
+        return entrada
+      }),
+    salir: () =>
+      conTodoEnviado(async () => {
+        await api.salir()
+        vaciar()
       }),
     clave: () => conTodoEnviado(api.clave),
     activarPublico: () =>

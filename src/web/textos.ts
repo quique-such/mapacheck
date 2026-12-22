@@ -77,6 +77,20 @@ export const T = {
   abrirMapaSi: 'Abrir este mapa',
   hacerElMio: 'Hacer el mío',
 
+  guardarConGoogle: 'Guardar con Google',
+  entrarConGoogle: 'Entrar con Google',
+  tuCuenta: 'Tu cuenta',
+  tuCuentaDetalle: 'Tu mapa está guardado con tu cuenta de Google. En otro móvil u ordenador, pulsa «Entrar con Google» y aparecerá.',
+  salir: 'Salir en este navegador',
+  aSalvo: 'Tu mapa está a salvo',
+  aSalvoDetalle: 'Se guarda solo con cada cambio. En otro móvil u ordenador, pulsa «Entrar con Google» y aparecerá.',
+  googleError: 'No se ha podido entrar con Google',
+  googleErrorDetalle: 'Tu mapa sigue aquí, como estaba. Vuelve a intentarlo.',
+  cuentaDetalle: (n: number) =>
+    `En tu cuenta hay otro mapa, con ${cuantos(n, 'país marcado', 'países marcados')}. Puedes juntarlo con el de aquí o cambiar a él.`,
+  usarCuenta: 'Usar el de mi cuenta',
+  privacidad: 'Privacidad',
+
   yaTienes: 'Ya tienes un mapa aquí',
   yaTienesDetalle: (n: number) =>
     `El mapa del enlace tiene ${cuantos(n, 'país marcado', 'países marcados')}. Puedes juntarlo con el tuyo o cambiar a él.`,

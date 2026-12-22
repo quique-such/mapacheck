@@ -96,6 +96,7 @@ export function crearPantalla({ cabecera, medio, pie, alTocar }: Opciones): { no
         listado,
         pie ?? null,
       ),
+      h('footer', { class: 'final' }, h('a', { href: '/privacidad' }, T.privacidad)),
     ],
     pintar(nuevas) {
       marcas = nuevas

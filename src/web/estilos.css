@@ -71,6 +71,12 @@ button { cursor: pointer; }
 .conexion { font-size: 0.9375rem; color: var(--tinta-suave); text-align: right; }
 .conexion[data-conexion='sin-conexion'], .conexion[data-conexion='borrado'] { color: var(--tinta); font-weight: 600; }
 
+.cabecera-lado { display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: 0.25rem 1rem; }
+.google.boton { display: inline-flex; align-items: center; gap: 0.625rem; padding: 0 1rem 0 0.875rem; background: var(--hoja); color: var(--tinta); }
+.google svg { width: 1.125rem; height: 1.125rem; }
+.final { margin-top: 3rem; text-align: center; font-size: 0.9375rem; }
+.final a { color: var(--tinta-suave); }
+
 /* Cifras */
 .cifras { padding: 0.5rem 0 1rem; text-wrap: balance; }
 h1 { font: 700 clamp(1.875rem, 1.3rem + 2.6vw, 3.25rem)/1.1 var(--letra-titulo); }
@@ -151,6 +157,9 @@ h1 { font: 700 clamp(1.875rem, 1.3rem + 2.6vw, 3.25rem)/1.1 var(--letra-titulo);
 button.fila:hover .fila-nombre { text-decoration: underline; text-underline-offset: 0.2em; }
 
 @media (max-width: 40rem) {
+  .cabecera { align-items: flex-start; }
+  .cabecera-lado { flex-direction: column-reverse; align-items: flex-end; }
+  .cabecera-lado .boton { min-height: 2.5rem; font-size: 0.9375rem; }
   .tiempo { grid-template-columns: auto 1fr auto; }
   .tiempo .nota { grid-area: 2 / 2; }
   .tiempo .boton.discreto { grid-area: 2 / 2 / auto / -1; justify-self: end; }

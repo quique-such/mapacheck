@@ -13,7 +13,12 @@ export class ErrorApi extends Error {
 export interface Leido {
   marcas: Marcas
   publico: string | null
+  /** El mapa está unido a una cuenta de Google. */
+  conCuenta: boolean
 }
+
+/** «elegir»: la cuenta ya tiene otro mapa y hay que decidir. «unido»: este mapa es ahora el de la cuenta. */
+export type Entrada = Leido & { resultado: 'elegir' | 'unido' | 'abierto' }
 
 export interface Api {
   crear(marcas: Marcas): Promise<{ marcas: Marcas }>
@@ -24,6 +29,9 @@ export interface Api {
   abrir(clave: string, juntar?: Marcas): Promise<Leido>
   /** Comprueba que la clave vale, sin cambiar de mapa. */
   mirar(clave: string): Promise<Leido>
+  /** Une este mapa a la cuenta de Google con la que se acaba de entrar, o abre el de la cuenta. */
+  entrarConCuenta(que: { usar?: true; juntar?: Marcas }): Promise<Entrada>
+  salir(): Promise<void>
   activarPublico(): Promise<string>
   desactivarPublico(): Promise<void>
   verPublico(codigo: string): Promise<Marcas>
@@ -58,6 +66,8 @@ export function crearApi(pedir: typeof fetch = fetch.bind(globalThis)): Api {
     clave: async () => (await llamar<{ clave: string }>('GET', 'mapa/clave')).clave,
     abrir: (clave, juntar) => llamar('POST', 'abrir', { clave, juntar }),
     mirar: (clave) => llamar('POST', 'abrir', { clave, mirar: true }),
+    entrarConCuenta: (que) => llamar('POST', 'cuenta', que),
+    salir: () => llamar('POST', 'salir'),
     activarPublico: async () => (await llamar<{ codigo: string }>('PUT', 'mapa/publico')).codigo,
     desactivarPublico: () => llamar('DELETE', 'mapa/publico'),
     verPublico: async (codigo) => (await llamar<{ marcas: Marcas }>('GET', `publico/${encodeURIComponent(codigo)}`)).marcas,

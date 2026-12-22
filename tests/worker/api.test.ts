@@ -1,35 +1,7 @@
 import { applyD1Migrations } from 'cloudflare:test'
 import { env, exports } from 'cloudflare:workers'
-import type { Marcas } from '../../src/comun/tipos'
 import { m } from '../ayudas'
-
-const WEB = 'https://mapacheck.test'
-let ip = 0
-
-/** Un navegador: guarda su cookie y tiene su propia IP. */
-class Navegador {
-  cookie: string | null = null
-  ip = `10.0.0.${++ip}`
-
-  async pedir(metodo: string, ruta: string, cuerpo?: unknown, cabeceras: Record<string, string> = {}) {
-    const headers = new Headers({ 'CF-Connecting-IP': this.ip })
-    if (metodo !== 'GET') headers.set('Origin', WEB)
-    if (cuerpo !== undefined) headers.set('Content-Type', 'application/json')
-    if (this.cookie) headers.set('Cookie', this.cookie)
-    for (const [k, v] of Object.entries(cabeceras)) headers.set(k, v)
-    const body = cuerpo === undefined ? undefined : typeof cuerpo === 'string' ? cuerpo : JSON.stringify(cuerpo)
-    const r = await exports.default.fetch(new Request(WEB + ruta, { method: metodo, headers, body: body ?? null }))
-    const puesta = r.headers.get('Set-Cookie')
-    if (puesta) this.cookie = /Max-Age=0/.test(puesta) ? null : puesta.split(';')[0]!
-    const texto = await r.text()
-    return { estado: r.status, datos: texto ? JSON.parse(texto) : null, cabeceras: r.headers }
-  }
-
-  crear = (marcas: Marcas = { IT: m('visitado', [2019], 1) }) => this.pedir('POST', '/api/mapas', { marcas })
-  leer = () => this.pedir('GET', '/api/mapa')
-  guardar = (marcas: Marcas) => this.pedir('PUT', '/api/mapa', { marcas })
-  clave = async () => (await this.pedir('GET', '/api/mapa/clave')).datos.clave as string
-}
+import { Navegador } from './navegador'
 
 beforeEach(() => applyD1Migrations(env.BD, env.MIGRACIONES))
 

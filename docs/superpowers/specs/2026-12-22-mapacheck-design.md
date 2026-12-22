@@ -27,11 +27,11 @@ Todo lo demás es propuesta de Claude y se puede cambiar.
 
 ## Fuera de la primera versión
 
-Fotos, diario, ciudades, cuentas, comparar con amigos, logros, curiosidades, sugerencias, importar desde fotos, zoom a provincias de España y otros idiomas.
+Fotos, diario, ciudades, comparar con amigos, logros, curiosidades, sugerencias, importar desde fotos, zoom a provincias de España y otros idiomas.
 
 ## Lo que la estropearía
 
-- Pedir registro o datos personales.
+- Obligar a registrarse o pedir datos personales.
 - Que marcar un país pequeño en el móvil sea una pelea.
 - Que un fallo del servidor borre o bloquee el mapa.
 
@@ -159,3 +159,15 @@ Al abrirlo en otro dispositivo:
 ## A criterio de quien lo construya
 
 Colores y estilo visual (con modo claro y oscuro), proyección del mapa, velocidad de la animación, estructura del código, forma exacta de la API y las tablas, y tiempos de reintento.
+
+## Ampliación: entrar con Google (aprobada el 22-12-2026)
+
+Enrique quiere que su mapa se guarde siempre, sin depender del QR ni del enlace.
+
+- **Opcional.** Sin cuenta todo sigue igual, y el enlace privado y el QR se quedan.
+- **Un solo botón,** arriba: «Guardar con Google» si ya hay países y «Entrar con Google» si no. Dentro de la cuenta pasa a ser «Tu cuenta», con la opción de salir.
+- **El mapa que ya había se une a la cuenta.** Si la cuenta ya tiene otro, se pregunta entre juntarlos, usar el de la cuenta o dejarlo como está.
+- **Solo se pide el identificador** (`openid`), y se guarda su huella SHA-256. Ni correo, ni nombre, ni foto.
+- **Cada dispositivo recibe su propia clave,** que abre el mismo mapa. Las claves de los demás no se conocen ni se tocan.
+- **Formas que se valoraron:** Google (elegida) o Face ID/huella, que no encuentra el mapa si se mezclan dispositivos de Apple y de Google.
+- Al borrar el mapa se borra también la unión con la cuenta. Hay una página de privacidad, que Google exige.

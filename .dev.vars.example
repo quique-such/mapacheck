@@ -1,0 +1,4 @@
+# Para desarrollar en local, con un Google de mentira (tests/e2e/google-falso.mjs).
+GOOGLE_ID=mapacheck-local
+GOOGLE_SECRETO=secreto-local
+GOOGLE_TOKENS=http://localhost:5300

@@ -9,14 +9,17 @@ Marca los países en los que has estado y míralos en un mapamundi que se va col
 - **Tres estados por país:** he estado, he vivido y quiero ir. Los años son opcionales.
 - **Mapa** por países o por continentes, y una **línea de tiempo** que lo colorea año a año.
 - **Listado con banderas** y tu progreso en cada continente.
-- **Enlace privado con QR** para seguir en otro dispositivo, sin cuentas.
+- **Entrar con Google**, si quieres, para tener tu mapa en cualquier dispositivo. No pide ni el correo ni el nombre.
+- **Enlace privado con QR** para seguir en otro dispositivo sin ninguna cuenta.
 - **Imagen para compartir** y un enlace de solo lectura, apagado hasta que lo actives.
 
 ## Cómo guarda los datos
 
 Cada cambio se guarda primero en tu navegador y después en Cloudflare D1. Si no hay conexión, la app sigue funcionando y lo envía al volver.
 
-No hay cuentas. Cada mapa tiene una clave aleatoria de 128 bits, que va en el enlace privado y en una cookie que JavaScript no puede leer. En la base de datos solo está su huella (SHA-256). No se guardan nombres ni correos, y no hay analítica.
+No hace falta cuenta. Cada mapa tiene una clave aleatoria de 128 bits, que va en el enlace privado y en una cookie que JavaScript no puede leer. En la base de datos solo está su huella (SHA-256). No se guardan nombres ni correos, y no hay analítica.
+
+Quien entra con Google une su mapa a una huella de su identificador. Cada dispositivo recibe su propia clave, así que el resto funciona igual con cuenta o sin ella.
 
 Si dos dispositivos cambian el mapa a la vez, los cambios se unen país a país y gana el más reciente.
 
@@ -37,6 +40,8 @@ npm test           # tests de la lógica y de la API
 npm run e2e        # tests en navegador (antes: npx playwright install chromium)
 npm run mapa       # vuelve a generar public/mapa.json
 ```
+
+En local, «Entrar con Google» solo funciona dentro de las pruebas, con un Google de mentira. Para publicarlo hacen falta una credencial de Google con la dirección de vuelta `https://<tu-dirección>/api/google/vuelta`, su identificador en `wrangler.jsonc` y su secreto con `npx wrangler secret put GOOGLE_SECRETO`.
 
 ## Con qué está hecho
 

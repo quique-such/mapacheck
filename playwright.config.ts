@@ -16,12 +16,17 @@ export default defineConfig({
     { name: 'ordenador', use: { viewport: { width: 1280, height: 800 } } },
     { name: 'movil', use: { viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true } },
   ],
-  webServer: {
-    command: compilada
-      ? `npm run build && npm run bd:local && npm run preview -- --port ${PUERTO} --strictPort`
-      : `npm run dev -- --port ${PUERTO} --strictPort`,
-    url: `http://localhost:${PUERTO}`,
-    reuseExistingServer: true,
-    timeout: 60_000,
-  },
+  webServer: [
+    { command: 'node tests/e2e/google-falso.mjs', url: 'http://localhost:5300', reuseExistingServer: true },
+    {
+      command:
+        '(cp -n .dev.vars.example .dev.vars || true) && ' +
+        (compilada
+          ? `npm run build && npm run bd:local && npm run preview -- --port ${PUERTO} --strictPort`
+          : `npm run dev -- --port ${PUERTO} --strictPort`),
+      url: `http://localhost:${PUERTO}`,
+      reuseExistingServer: true,
+      timeout: 60_000,
+    },
+  ],
 })

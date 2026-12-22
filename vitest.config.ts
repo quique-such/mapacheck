@@ -9,7 +9,7 @@ export default defineConfig({
         plugins: [
           cloudflareTest(async () => ({
             wrangler: { configPath: './wrangler.jsonc' },
-            miniflare: { bindings: { MIGRACIONES: await readD1Migrations('./migrations') } },
+            miniflare: { bindings: { MIGRACIONES: await readD1Migrations('./migrations'), GOOGLE_ID: 'mapacheck-prueba', GOOGLE_SECRETO: 'secreto-de-prueba' } },
           })),
         ],
         test: { name: 'worker', globals: true, include: ['tests/worker/**/*.test.ts'] },
