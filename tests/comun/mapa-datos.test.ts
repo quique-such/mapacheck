@@ -57,3 +57,27 @@ test('no pesa demasiado comprimido', () => {
   expect(gzipSync(crudo).length).toBeLessThan(maximo)
 })
 })
+
+describe('continentes.json', () => {
+  const crudo = readFileSync(new URL('../../public/continentes.json', import.meta.url))
+  const topo = JSON.parse(crudo.toString()) as Topology
+  const continentes = feature(topo, topo.objects.todo as GeometryCollection<{ continente: string }>)
+
+  test('hay siete, cada uno en su sitio y con Rusia partida por los Urales', () => {
+    expect(continentes.features).toHaveLength(7)
+    const puntos: Record<string, [number, number][]> = {
+      europa: [[2, 47], [37.6, 55.7], [44, 43.5]],
+      asia: [[82.9, 55], [135, 60], [100, 35], [35, 39]],
+      africa: [[20, 10], [-13, 24.5]],
+      norteamerica: [[-100, 40], [-42, 72]],
+      sudamerica: [[-60, -10], [-53, 4]],
+      oceania: [[135, -25]],
+      antartida: [[20, -80]],
+    }
+    for (const [continente, lugares] of Object.entries(puntos))
+      for (const lugar of lugares)
+        expect(continentes.features.filter((f) => geoContains(f, lugar)).map((f) => f.properties.continente), String(lugar)).toEqual([continente])
+  })
+
+  test('no pesa demasiado comprimido', () => expect(gzipSync(crudo).length).toBeLessThan(40_000))
+})

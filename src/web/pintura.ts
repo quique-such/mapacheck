@@ -1,7 +1,6 @@
 import { geoNaturalEarth1, geoPath, type GeoProjection } from 'd3-geo'
-import { calcularCifras, estadoVisible, estuvo } from '../comun/cifras'
-import { PAIS } from '../comun/paises'
-import type { Estado, Marcas } from '../comun/tipos'
+import { estadoVisible } from '../comun/cifras'
+import type { Continente, Estado, Marcas } from '../comun/tipos'
 import { type Geografia, type Lugar, lugares, PEQUENO } from './geografia'
 
 // Lo que comparten el globo, el mapa plano y la imagen.
@@ -9,8 +8,7 @@ import { type Geografia, type Lugar, lugares, PEQUENO } from './geografia'
 /** Lo que tienen en común el globo y el mapa plano. */
 export interface Vista {
   nodo: Element
-  /** Con `continentes`, colorea entero cada continente visitado. */
-  pintar(marcas: Marcas, continentes: boolean): void
+  pintar(marcas: Marcas): void
   acercar(): void
   alejar(): void
   verTodo(): void
@@ -18,7 +16,12 @@ export interface Vista {
   irA(codigo: string): void
 }
 
+/** Lo que hay debajo del ratón. */
+export type Senalado = { codigo: string } | { continente: Continente }
+
 export interface OpcionesVista {
+  /** El ratón pasa por encima de algo, o deja de hacerlo. */
+  alPasar: (que: Senalado | null, donde: { clientX: number; clientY: number }) => void
   alTocar: ((codigo: string) => void) | null
   /** Avisa de si se puede acercar o alejar más. */
   alAmpliar: (alMinimo: boolean, alMaximo: boolean) => void
@@ -45,24 +48,18 @@ export function calcularPuntos(sitios: Lugar[], proyeccion: GeoProjection): Punt
   })
 }
 
-/** Cómo se pinta un país: su estado, «continente» si se colorea por su continente, o nada. */
-export type Relleno = Estado | 'continente' | 'nada'
+/** Cómo se pinta un país: su estado, o nada. */
+export type Relleno = Estado | 'nada'
 
-export function rellenos(marcas: Marcas, continentes: boolean): (codigo: string) => Relleno {
-  if (!continentes) return (codigo) => estadoVisible(marcas[codigo]) ?? 'nada'
-  const { porContinente } = calcularCifras(marcas)
-  return (codigo) => {
-    const { continente } = PAIS.get(codigo)!
-    if (continente === 'antartida') return codigo === 'AQ' && estuvo(marcas.AQ) ? 'continente' : 'nada'
-    return porContinente[continente].visitados > 0 ? 'continente' : 'nada'
-  }
-}
+export const rellenos =
+  (marcas: Marcas) =>
+  (codigo: string): Relleno =>
+    estadoVisible(marcas[codigo]) ?? 'nada'
 
 /** Los colores de la hoja de estilos, para dibujar en un lienzo. */
 export function leerColores() {
   const estilos = getComputedStyle(document.documentElement)
   const color = (nombre: string) => estilos.getPropertyValue(`--${nombre}`).trim()
-  const visitado = color('visitado')
   return {
     fondo: color('fondo'),
     mar: color('mar'),
@@ -71,7 +68,7 @@ export function leerColores() {
     sobreTinta: color('sobre-tinta'),
     costa: color('costa'),
     raya: color('raya'),
-    relleno: { nada: color('tierra'), visitado, continente: visitado, vivido: color('vivido'), quiero: color('quiero') } satisfies Record<Relleno, string>,
+    relleno: { nada: color('tierra'), visitado: color('visitado'), vivido: color('vivido'), quiero: color('quiero') } satisfies Record<Relleno, string>,
   }
 }
 export type Colores = ReturnType<typeof leerColores>
@@ -95,9 +92,10 @@ export function pintarPaises(ctx: CanvasRenderingContext2D, geografia: Geografia
   ctx.lineWidth = 2
   ctx.strokeStyle = colores.relleno.nada
   ctx.stroke()
+  // Mismo color y grosor que las demás fronteras: que sea discontinua ya dice que está en disputa.
   ctx.setLineDash([3, 2.5])
-  ctx.lineWidth = 1
-  ctx.strokeStyle = colores.suave
+  ctx.lineWidth = 0.8
+  ctx.strokeStyle = colores.costa
   ctx.stroke()
   ctx.setLineDash([])
 }
@@ -115,7 +113,7 @@ export function pintarPunto(ctx: CanvasRenderingContext2D, x: number, y: number,
 /** Dibuja el mapa plano en un lienzo, para la imagen que se comparte. */
 export function dibujarMapa(ctx: CanvasRenderingContext2D, geografia: Geografia, marcas: Marcas, ancho: number, alto: number, colores: Colores) {
   const proyeccion = proyectar(ancho, alto)
-  const relleno = rellenos(marcas, false)
+  const relleno = rellenos(marcas)
   pintarPaises(ctx, geografia, proyeccion, relleno, colores)
   for (const p of calcularPuntos(lugares(geografia.paises), proyeccion))
     if (p.medida < PEQUENO && relleno(p.codigo) !== 'nada') pintarPunto(ctx, p.x, p.y, relleno(p.codigo), 5, colores)

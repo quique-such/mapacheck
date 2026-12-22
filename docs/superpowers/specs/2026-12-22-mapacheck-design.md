@@ -182,3 +182,10 @@ El primer aspecto, de mapa mudo del cole, no le convencía. Pidió basarlo en be
 - **Pasaporte:** un sello por cada viaje con año. La imagen para compartir es el pasaporte.
 - **Listado en tarjetas** con bandera, agrupado por continente.
 - **Para después:** regiones y ciudades.
+
+Ajustes que pidió después:
+
+- **Más zoom:** el globo llega a 60 aumentos y el mapa a 120. Al ampliar, el globo cambia solo al mapa detallado.
+- **Fronteras en disputa** con el mismo color y grosor que las demás; solo cambia que son discontinuas.
+- **Al pasar el ratón** sale el nombre del país con su bandera. En continentes, el nombre y cuántos países llevas.
+- **La vista de continentes no enseña países:** cada continente tiene su color, vivo si se ha pisado y pálido si no. Rusia se pinta partida por los Urales, aunque cuenta en Europa.

@@ -1,13 +1,15 @@
 import { calcularCifras, hastaAno } from '../comun/cifras'
 import type { Marcas } from '../comun/tipos'
+import { cargarContinentes, crearContinentes } from './continentes'
 import { h } from './dom'
 import { cargarGeografia } from './geografia'
 import { crearGlobo } from './globo'
 import { pintarListado } from './listado'
 import { mapache } from './mapache'
 import { crearPanel } from './panel'
-import type { Vista } from './pintura'
+import type { Senalado, Vista } from './pintura'
 import { crearPasaporte } from './pasaporte'
+import { crearRotulo } from './rotulo'
 import { T } from './textos'
 import { crearTiempo } from './tiempo'
 import { boton, parrafo } from './ventana'
@@ -34,8 +36,9 @@ export function crearPantalla({ cabecera, buscador, pieDePanel, compartir, pie, 
   let marcas: Marcas = {}
   let modo: Modo = 'globo'
   let ano: number | null = null
-  /** El mapa plano no se prepara hasta que se pide: pesa bastante más que el globo. */
-  const vistas: Partial<Record<'globo' | 'mapa', Vista>> = {}
+  let cifras = calcularCifras(marcas)
+  /** Cada vista se prepara la primera vez que se pide. */
+  const vistas: Partial<Record<Modo, Vista>> = {}
 
   const lienzo = h('div', { class: 'lienzo' })
   const panel = crearPanel(alTocar ? { titulo: T.vacio, detalle: T.vacioDetalle } : { titulo: T.vacioAjeno, detalle: '' }, pieDePanel ?? null)
@@ -47,17 +50,18 @@ export function crearPantalla({ cabecera, buscador, pieDePanel, compartir, pie, 
     pintarVisible()
   })
 
-  const cual = () => (modo === 'globo' ? 'globo' : 'mapa')
   const redondo = (texto: string, signo: string, accion: (v: Vista) => void) =>
-    h('button', { type: 'button', class: 'redondo', 'aria-label': texto, title: texto, onClick: () => vistas[cual()] && accion(vistas[cual()]!) }, signo)
+    h('button', { type: 'button', class: 'redondo', 'aria-label': texto, title: texto, onClick: () => vistas[modo] && accion(vistas[modo]!) }, signo)
   const acercar = redondo(T.acercar, '+', (v) => v.acercar())
   const alejar = redondo(T.alejar, '−', (v) => v.alejar())
   const todo = redondo(T.verTodo, '⤢', (v) => v.verTodo())
-  const limites = { globo: [true, false], mapa: [true, false] }
+  const limites: Record<Modo, [boolean, boolean]> = { globo: [true, false], mapa: [true, false], continentes: [true, true] }
   function ajustarBotones() {
-    const [alMinimo, alMaximo] = limites[cual()]
-    alejar.disabled = todo.disabled = alMinimo!
-    acercar.disabled = alMaximo!
+    const [alMinimo, alMaximo] = limites[modo]
+    alejar.disabled = todo.disabled = alMinimo
+    acercar.disabled = alMaximo
+    ampliar.hidden = modo === 'continentes'
+    escena.classList.toggle('por-continentes', modo === 'continentes')
   }
 
   const selector = h(
@@ -76,57 +80,66 @@ export function crearPantalla({ cabecera, buscador, pieDePanel, compartir, pie, 
 
   function pintarVisible() {
     const visibles = ano === null ? marcas : hastaAno(marcas, ano)
-    panel.pintar(visibles, calcularCifras(visibles))
-    vistas[cual()]?.pintar(visibles, modo === 'continentes')
+    cifras = calcularCifras(visibles)
+    panel.pintar(visibles, cifras)
+    rotulo.olvidar()
+    vistas[modo]?.pintar(visibles)
   }
 
   function cambiarModo(nuevo: Modo) {
     modo = nuevo
+    rotulo.mostrar(null, { clientX: 0, clientY: 0 }, cifras)
     void ponerVista()
   }
 
   async function ponerVista() {
-    const nombre = cual()
+    const nombre = modo
     try {
       vistas[nombre] ??= await (async () => {
         const opciones = {
           alTocar,
+          alPasar: (que: Senalado | null, donde: { clientX: number; clientY: number }) => rotulo.mostrar(que, donde, cifras),
           alAmpliar: (alMinimo: boolean, alMaximo: boolean) => {
             limites[nombre] = [alMinimo, alMaximo]
             ajustarBotones()
           },
         }
-        return nombre === 'globo'
-          ? crearGlobo(await cargarGeografia('mapa-ligero'), opciones)
-          : (await import('./mapa')).crearMapa(await cargarGeografia('mapa'), opciones)
+        if (nombre === 'globo') return crearGlobo(await cargarGeografia('mapa-ligero'), opciones)
+        if (nombre === 'mapa') return (await import('./mapa')).crearMapa(await cargarGeografia('mapa'), opciones)
+        return crearContinentes(await cargarContinentes(), opciones)
       })()
     } catch {
-      if (nombre !== cual()) return
+      if (nombre !== modo) return
       lienzo.replaceChildren(h('div', { class: 'mapa-error' }, parrafo(T.mapaError), boton(T.reintentar, () => void ponerVista())))
       return
     }
     // Mientras se cargaba se ha podido cambiar de vista.
-    if (nombre !== cual()) return
+    if (nombre !== modo) return
     const { nodo } = vistas[nombre]!
     if (nodo.parentNode !== lienzo) lienzo.replaceChildren(nodo)
     ajustarBotones()
     pintarVisible()
   }
+
+  const ampliar = h('div', { class: 'ampliar' }, acercar, alejar, todo)
+  const zona = h('div', { class: 'zona' }, lienzo, ampliar)
+  const rotulo = crearRotulo(zona)
+  const escena = h(
+    'div',
+    { class: 'escena' },
+    h('header', { class: 'cabecera' }, h('div', { class: 'marca' }, mapache(), h('span', {}, 'Mapacheck')), cabecera),
+    buscador ?? null,
+    zona,
+    h('div', { class: 'mandos' }, selector),
+    zonaTiempo,
+    panel.nodo,
+  )
   ajustarBotones()
   void ponerVista()
 
   return {
     nodos: [
-      h(
-        'div',
-        { class: 'escena' },
-        h('header', { class: 'cabecera' }, h('div', { class: 'marca' }, mapache(), h('span', {}, 'Mapacheck')), cabecera),
-        buscador ?? null,
-        h('div', { class: 'zona' }, lienzo, h('div', { class: 'ampliar' }, acercar, alejar, todo)),
-        h('div', { class: 'mandos' }, selector),
-        zonaTiempo,
-        panel.nodo,
-      ),
+      escena,
       h('main', {}, pasaporte.nodo, listado, pie ?? null),
       h('footer', { class: 'final' }, h('a', { href: '/privacidad' }, T.privacidad)),
     ],
@@ -138,6 +151,6 @@ export function crearPantalla({ cabecera, buscador, pieDePanel, compartir, pie, 
       pintarListado(listado, marcas, alTocar)
     },
     /** Gira el globo hasta un país. */
-    irA: (codigo: string) => vistas[cual()]?.irA(codigo),
+    irA: (codigo: string) => vistas[modo]?.irA(codigo),
   }
 }

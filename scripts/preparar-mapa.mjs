@@ -3,7 +3,8 @@
 import { existsSync } from 'node:fs'
 import { mkdir, readFile, writeFile } from 'node:fs/promises'
 import mapshaper from 'mapshaper'
-import { mergeArcs, mesh, untransform } from 'topojson-client'
+import { feature, mergeArcs, mesh, untransform } from 'topojson-client'
+import { PAIS } from '../src/comun/paises.ts'
 
 const VERSION = 'v5.1.2'
 const ORIGEN = `https://raw.githubusercontent.com/nvkelso/natural-earth-vector/${VERSION}/geojson`
@@ -119,5 +120,27 @@ const ligera = await mapshaper.applyCommands(
   { 'mapa.json': JSON.stringify(topo) },
 )
 await writeFile(new URL('../public/mapa-ligero.json', import.meta.url), ligera['mapa-ligero.json'])
+// Los continentes, sin fronteras. Rusia cuenta en Europa, pero aquí se parte por los Urales:
+// si no, Europa llegaría hasta el Pacífico.
+const URALES = [[59, 40], [59, 50], [59.5, 54], [59, 56], [59.5, 60], [60, 64], [66, 67.5], [68, 69], [69.5, 71], [69.5, 90]]
+const ASIA_RUSA = {
+  type: 'MultiPolygon',
+  coordinates: [[[...URALES, [180, 90], [180, 40], [59, 40]]], [[[-180, 40], [-180, 90], [-168, 90], [-168, 40], [-180, 40]]]],
+}
+const conContinente = feature(topo, topo.objects.paises).features.map((f) =>
+  pieza(f.geometry, { id: f.id, continente: PAIS.get(f.id).continente }),
+)
+const continentes = await mapshaper.applyCommands(
+  '-i paises.json name=paises -i rusia.json name=rusa -i asia.json name=asia ' +
+    '-target rusa -clip asia -each "continente=\'asia\'" -target paises -erase rusa -merge-layers target=paises,rusa name=todo force ' +
+    '-dissolve2 continente -simplify 16% keep-shapes -o continentes.json format=topojson quantization=20000 target=todo',
+  {
+    'paises.json': coleccion(conContinente),
+    'rusia.json': coleccion(conContinente.filter((f) => f.properties.id === 'RU')),
+    'asia.json': coleccion([pieza(ASIA_RUSA, {})]),
+  },
+)
+await writeFile(new URL('../public/continentes.json', import.meta.url), continentes['continentes.json'])
+
 for (const [nombre, lineas] of Object.entries(disputas)) console.log(nombre, lineas.length, lineas.flat().length)
 console.log('varias piezas:', [...grupos].filter(([, g]) => g.length > 1).map(([id, g]) => `${id}×${g.length}`).join(' '))

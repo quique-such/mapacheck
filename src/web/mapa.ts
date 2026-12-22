@@ -1,7 +1,6 @@
 import { geoPath } from 'd3-geo'
 import { select } from 'd3-selection'
 import { zoom, type ZoomTransform, zoomIdentity } from 'd3-zoom'
-import { nombre } from '../comun/paises'
 import { s } from './dom'
 import { elegirPais, type Geografia, lugares, PEQUENO } from './geografia'
 import { calcularPuntos, type OpcionesVista, proyectar, type Punto, rellenos, type Vista } from './pintura'
@@ -9,10 +8,10 @@ import { T } from './textos'
 
 const ANCHO = 960
 const ALTO = 500
-const ZOOM_MAXIMO = 40
+const ZOOM_MAXIMO = 120
 
 /** El mapa plano. Se carga aparte, porque solo hace falta si se pide. */
-export function crearMapa({ paises, disputas }: Geografia, { alTocar, alAmpliar }: OpcionesVista): Vista {
+export function crearMapa({ paises, disputas }: Geografia, { alTocar, alAmpliar, alPasar }: OpcionesVista): Vista {
   const proyeccion = proyectar(ANCHO, ALTO)
   const trazo = geoPath(proyeccion).digits(2)
   const puntos = calcularPuntos(lugares(paises), proyeccion)
@@ -40,7 +39,6 @@ export function crearMapa({ paises, disputas }: Geografia, { alTocar, alAmpliar 
     s('path', { d: lineas, class: 'disputa' }),
     s('g', {}, ...circulos.values()),
   )
-  const rotulo = s('title')
   const svg = s(
     'svg',
     { viewBox: `0 0 ${ANCHO} ${ALTO}`, class: 'mapa-dibujo', role: 'img', 'aria-label': T.mapa, preserveAspectRatio: 'xMidYMid meet' },
@@ -60,7 +58,7 @@ export function crearMapa({ paises, disputas }: Geografia, { alTocar, alAmpliar 
       const visible = seVe(p)
       circulo.toggleAttribute('hidden', !visible)
       if (!visible) continue
-      const marcado = !['nada', 'continente'].includes(circulo.dataset.estado!)
+      const marcado = circulo.dataset.estado !== 'nada'
       // En pantallas pequeñas y sin ampliar hay muchos juntos: los no marcados van más finos.
       const radio = marcado ? 4 : Math.min(1.8, Math.max(1, 1.8 * escala * ampliacion.k))
       circulo.setAttribute('r', String(radio * porPixel))
@@ -109,10 +107,11 @@ export function crearMapa({ paises, disputas }: Geografia, { alTocar, alAmpliar 
   svg.addEventListener('pointermove', (e) => {
     if (e.pointerType !== 'mouse') return
     const codigo = paisEn(e)
-    rotulo.textContent = codigo ? nombre(codigo) : ''
-    if (!rotulo.isConnected) svg.prepend(rotulo)
+    alPasar(codigo ? { codigo } : null, e)
     svg.classList.toggle('sobre-pais', codigo !== null && alTocar !== null)
   })
+
+  svg.addEventListener('pointerleave', (e) => alPasar(null, e))
 
   new ResizeObserver(() => {
     const { width, height } = svg.getBoundingClientRect()
@@ -123,11 +122,10 @@ export function crearMapa({ paises, disputas }: Geografia, { alTocar, alAmpliar 
 
   return {
     nodo: svg,
-    pintar(marcas, continentes) {
-      const relleno = rellenos(marcas, continentes)
+    pintar(marcas) {
+      const relleno = rellenos(marcas)
       for (const [codigo, forma] of formas) forma.dataset.estado = relleno(codigo)
       for (const [codigo, circulo] of circulos) circulo.dataset.estado = relleno(codigo)
-      svg.classList.toggle('continentes', continentes)
       ajustar()
     },
     acercar: () => void seleccion.call(comportamiento.scaleBy, 2),

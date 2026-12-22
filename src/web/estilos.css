@@ -12,6 +12,16 @@
   --visitado: #ff5a4f;
   --vivido: #b3261e;
   --quiero: #ffb4ae;
+
+  /* Solo para la vista de continentes. */
+  --europa: #ff5a4f;
+  --asia: #f2a20d;
+  --africa: #2f9e64;
+  --norteamerica: #2f7fd1;
+  --sudamerica: #8a5bd0;
+  --oceania: #0e9aa7;
+  --antartida: #7b8ba6;
+
   --letra: 'Onest Variable', system-ui, sans-serif;
 }
 
@@ -34,10 +44,11 @@ button { cursor: pointer; }
 .ampliar { position: absolute; right: 0.75rem; bottom: 0.75rem; display: grid; gap: 0.5rem; }
 .lienzo { position: relative; height: 100%; border-radius: 1.75rem; background: radial-gradient(closest-side, #dbe9f9, transparent); }
 .globo, .mapa-dibujo { position: absolute; inset: 0; display: block; width: 100%; height: 100%; user-select: none; -webkit-user-select: none; -webkit-tap-highlight-color: transparent; touch-action: pan-y; }
-.globo { cursor: grab; }
+.globo { border-radius: 1.75rem; cursor: grab; }
+.globo.sobre-pais { cursor: pointer; }
 .globo:active { cursor: grabbing; }
 .globo.ampliado, .mapa-dibujo.ampliado { touch-action: none; }
-.lienzo:has(.mapa-dibujo) { background: var(--mar); }
+.lienzo:has(svg) { background: var(--mar); }
 .mapa-dibujo.ampliado { cursor: grab; }
 .mapa-dibujo.sobre-pais { cursor: pointer; }
 .mapa-error { position: absolute; inset: 0; display: grid; place-content: center; justify-items: center; gap: 1rem; padding: 1rem; text-align: center; }
@@ -50,8 +61,27 @@ button { cursor: pointer; }
 :is(.pais, .punto)[data-estado='quiero'] { fill: var(--quiero); }
 .disputa-fondo, .disputa { fill: none; vector-effect: non-scaling-stroke; pointer-events: none; }
 .disputa-fondo { stroke: var(--tierra); stroke-width: 1.8; }
-.disputa { stroke: var(--suave); stroke-width: 0.9; stroke-dasharray: 3 2.5; }
-.continentes .disputa-fondo { display: none; }
+.disputa { stroke: var(--costa); stroke-width: 0.7; stroke-dasharray: 3 2.5; }
+
+/* Continentes: cada uno con su color, y el mismo en el progreso del panel. */
+[data-continente='europa'] { --color: var(--europa); }
+[data-continente='asia'] { --color: var(--asia); }
+[data-continente='africa'] { --color: var(--africa); }
+[data-continente='norteamerica'] { --color: var(--norteamerica); }
+[data-continente='sudamerica'] { --color: var(--sudamerica); }
+[data-continente='oceania'] { --color: var(--oceania); }
+[data-continente='antartida'] { --color: var(--antartida); }
+.mapa-continentes { position: absolute; inset: 0; display: block; width: 100%; height: 100%; user-select: none; -webkit-user-select: none; }
+.continente { fill: color-mix(in srgb, var(--color), #fff 68%); transition: fill 0.3s; }
+.continente[data-visitado] { fill: var(--color); }
+.continente-nombre { fill: var(--tinta); stroke: #fff; stroke-width: 4; paint-order: stroke; stroke-linejoin: round; font-size: 17px; font-weight: 700; text-anchor: middle; pointer-events: none; }
+.por-continentes .barra i { background: var(--color); }
+
+/* El nombre de lo que hay debajo del ratón. */
+.rotulo { position: absolute; z-index: 3; top: 0; left: 0; display: flex; align-items: center; gap: 0.5rem; padding: 0.375rem 0.75rem 0.375rem 0.5rem; border-radius: 0.75rem; background: var(--tinta); color: #fff; font-weight: 600; white-space: nowrap; pointer-events: none; box-shadow: 0 8px 20px rgb(20 33 61 / 0.25); }
+.rotulo .bandera { width: 1.75rem; height: 1.3125rem; box-shadow: none; }
+.rotulo small { color: var(--sobre-tinta); font-weight: 400; }
+.rotulo:not(:has(img)) { padding-left: 0.75rem; }
 
 /* Buscador, encima del globo */
 .buscador { grid-area: 2 / 1; position: relative; z-index: 2; width: min(100%, 21rem); }
@@ -65,7 +95,7 @@ button { cursor: pointer; }
 .etiqueta { margin-left: auto; color: var(--suave); font-size: 0.9375rem; }
 
 @media (min-width: 56.01rem) {
-  .escena:has(.mapa-dibujo) .buscador { margin: 1rem; }
+  .escena:has(.lienzo svg) .buscador { margin: 1rem; }
 }
 
 /* Mandos */
@@ -195,9 +225,9 @@ dialog h2 .bandera { width: 3rem; height: 2.25rem; border-radius: 0.375rem; }
   .marca .mapache { width: 2rem; height: 2rem; }
   .buscador { width: 100%; }
   .zona { height: min(92vw, 30rem); }
-  .zona:has(.mapa-dibujo) { height: min(78vw, 30rem); }
+  .zona:has(.lienzo svg) { height: min(78vw, 30rem); }
   .ampliar { right: 0; bottom: 0; }
-  .zona:has(.mapa-dibujo) .ampliar { right: 0.5rem; bottom: 0.5rem; grid-auto-flow: column; }
+  .zona:has(.lienzo svg) .ampliar { right: 0.5rem; bottom: 0.5rem; grid-auto-flow: column; }
   .mandos { justify-content: center; padding: 0; }
   .modos { margin: 0; }
   .modos span { padding: 0 0.75rem; }
@@ -208,6 +238,10 @@ dialog h2 .bandera { width: 3rem; height: 2.25rem; border-radius: 0.375rem; }
   .pasaporte .mapache { width: 3rem; height: 3rem; }
   .pasaporte .boton { grid-column: 1 / -1; }
   .listado { margin-top: 2.5rem; }
+}
+
+@media (max-width: 40rem) {
+  .continente-nombre { font-size: 26px; stroke-width: 6; }
 }
 
 @media (prefers-reduced-motion: reduce) {

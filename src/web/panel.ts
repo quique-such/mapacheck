@@ -13,7 +13,7 @@ export function crearPanel(enBlanco: { titulo: string; detalle: string }, pie: H
   const barras = ORDEN.map((continente) => {
     const cuenta = h('span', { class: 'cuenta' })
     const lleno = h('i')
-    return { continente, cuenta, lleno, fila: h('li', {}, h('span', {}, T.continentes[continente]), cuenta, h('span', { class: 'barra', 'aria-hidden': 'true' }, lleno)) }
+    return { continente, cuenta, lleno, fila: h('li', { 'data-continente': continente }, h('span', {}, T.continentes[continente]), cuenta, h('span', { class: 'barra', 'aria-hidden': 'true' }, lleno)) }
   })
   const nodo = h('aside', { class: 'panel' }, titulo, detalle, estados, h('ul', { class: 'barras' }, ...barras.map((b) => b.fila)), pie)
 

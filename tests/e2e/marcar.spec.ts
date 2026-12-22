@@ -149,3 +149,44 @@ test('con solo «Quiero ir» también se puede enseñar el mapa', async ({ page 
   await page.getByRole('button', { name: 'Enseñar mi mapa' }).click()
   await expect(page.getByRole('img', { name: 'Tu mapa' })).toBeVisible()
 })
+
+test('al pasar el ratón se ven el nombre y la bandera', async ({ page, isMobile }) => {
+  test.skip(isMobile, 'solo con ratón')
+  await page.goto('/')
+  await marcar(page, 'Brasil')
+  const rotulo = page.locator('.rotulo')
+  await expect(rotulo).toBeHidden()
+  for (const vista of ['Globo', 'Mapa']) {
+    await page.getByRole('radio', { name: vista, exact: true }).check({ force: true })
+    await expect(page.locator(vista === 'Globo' ? '.globo' : '.mapa-dibujo')).toBeVisible()
+    const caja = vista === 'Globo' ? (await page.locator('.globo').boundingBox())! : (await pais(page, 'BR').boundingBox())!
+    await page.mouse.move(caja.x + caja.width / 2, caja.y + caja.height / 2, { steps: 3 })
+    await expect(rotulo).toHaveText('Brasil')
+    await expect(rotulo.locator('img')).toHaveAttribute('src', /br/)
+    await page.mouse.move(5, 5)
+    await expect(rotulo).toBeHidden()
+  }
+  await page.getByRole('radio', { name: 'Continentes' }).check({ force: true })
+  const caja = (await page.locator('path[data-continente="sudamerica"]').boundingBox())!
+  await page.mouse.move(caja.x + caja.width / 2, caja.y + caja.height / 3, { steps: 3 })
+  await expect(rotulo).toContainText('América del Sur')
+  await expect(rotulo).toContainText('1 de 12')
+})
+
+test('el globo se amplía lo bastante para tocar un país pequeño por su forma', async ({ page }) => {
+  await page.goto('/')
+  await marcar(page, 'Liechtenstein')
+  const acercar = page.getByRole('button', { name: 'Acercar' })
+  const detalle = page.waitForResponse('**/mapa.json')
+  while (await acercar.isEnabled()) await acercar.click()
+  await detalle
+  await page.waitForTimeout(300)
+  const caja = (await page.locator('.globo').boundingBox())!
+  const [x, y] = [caja.x + caja.width / 2, caja.y + caja.height / 2]
+  // Mide decenas de píxeles: a 12 del centro sigue siendo él.
+  for (const [dx, dy] of [[0, 0], [0, 12], [0, -12]] as const) {
+    await page.mouse.click(x + dx, y + dy)
+    await expect(page.getByRole('dialog', { name: 'Liechtenstein' })).toBeVisible()
+    await page.getByRole('button', { name: 'Listo' }).click()
+  }
+})

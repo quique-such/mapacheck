@@ -3,11 +3,13 @@ import type { Feature, Polygon } from 'geojson'
 import { estadoVisible, viajes } from '../comun/cifras'
 import type { Marcas } from '../comun/tipos'
 import { h } from './dom'
-import { elegirPais, type Geografia, lugares, PEQUENO } from './geografia'
+import { cargarGeografia, elegirPais, type Geografia, lugares, PEQUENO } from './geografia'
 import { leerColores, type OpcionesVista, pintarPaises, pintarPunto, rellenos, type Vista } from './pintura'
 import { T } from './textos'
 
-const ZOOM_MAXIMO = 12
+const ZOOM_MAXIMO = 60
+/** A partir de aquí se nota que el mapa del globo es ligero, y se usa el detallado. */
+const ZOOM_DETALLE = 4
 const MARGEN = 14
 /** Una vuelta entera de bienvenida, en segundos. Se para en cuanto se toca. */
 const VUELTA = 60
@@ -24,11 +26,8 @@ function casaDe(marcas: Marcas): string | undefined {
   return Object.keys(marcas).find((c) => estadoVisible(marcas[c]) === 'vivido') ?? viajes(marcas)[0]?.codigo
 }
 
-export function crearGlobo(geografia: Geografia, { alTocar, alAmpliar }: OpcionesVista): Vista {
-  const lienzo = h('canvas', { class: 'globo', role: 'img', 'aria-label': T.globo })
-  const ctx = lienzo.getContext('2d')!
-  const colores = leerColores()
-  const rejilla = geoGraticule10()
+/** Lo que hace falta calcular una vez para dibujar deprisa. */
+function preparar(geografia: Geografia) {
   // Cada isla por separado, para no dibujar las que están detrás ni las que no llegan a verse.
   // El alcance va en radianes: por el radio del globo da los píxeles.
   const trozos = geografia.paises.flatMap((f) => {
@@ -46,17 +45,43 @@ export function crearGlobo(geografia: Geografia, { alTocar, alAmpliar }: Opcione
     centro,
     medida: forma ? 2 * alcances.get(forma.coordinates)! : 0,
   }))
-  const centros = new Map(sitios.map((s) => [s.codigo, s.centro]))
+  return { disputas: geografia.disputas, trozos, sitios }
+}
+
+export function crearGlobo(ligera: Geografia, { alTocar, alAmpliar, alPasar }: OpcionesVista): Vista {
+  const lienzo = h('canvas', { class: 'globo', role: 'img', 'aria-label': T.globo })
+  const ctx = lienzo.getContext('2d')!
+  const colores = leerColores()
+  const rejilla = geoGraticule10()
+  let datos = preparar(ligera)
+  const centros = new Map(datos.sitios.map((s) => [s.codigo, s.centro]))
+
+  let pedido = false
+  /** Al ampliar se cambia al mapa detallado; mientras llega, o si falla, se sigue con el ligero. */
+  function pedirDetalle() {
+    if (pedido || ampliacion < ZOOM_DETALLE) return
+    pedido = true
+    cargarGeografia('mapa').then(
+      (detallada) => {
+        datos = preparar(detallada)
+        repintar()
+      },
+      () => (pedido = false),
+    )
+  }
+
   const sinMovimiento = matchMedia('(prefers-reduced-motion: reduce)').matches
 
   let giro: Giro = [-CASA[0], -CASA[1]]
   let ampliacion = 1
   let ancho = 0
   let alto = 0
-  let relleno = rellenos({}, false)
+  let relleno = rellenos({})
   let tocado = false
   let fotograma = 0
   let animando = false
+  /** El ratón está encima: el globo se queda quieto para poder apuntar. */
+  let conRaton = false
 
   // Un dedo gira; dos dedos amplían. En vertical y sin ampliar, el dedo desplaza la página.
   const dedos = new Map<number, { x: number; y: number }>()
@@ -79,7 +104,9 @@ export function crearGlobo(geografia: Geografia, { alTocar, alAmpliar }: Opcione
     ctx.setTransform(densidad, 0, 0, densidad, 0, 0)
     ctx.clearRect(0, 0, ancho, alto)
     const r = radio()
-    proyeccion.rotate(giro).translate([ancho / 2, alto / 2]).scale(r)
+    // Con el globo ampliado solo se ve una parte: lo de fuera no se dibuja.
+    const horizonte = Math.asin(Math.min(1, Math.hypot(ancho, alto) / 2 / r))
+    proyeccion.rotate(giro).translate([ancho / 2, alto / 2]).scale(r).clipAngle(Math.min(90, horizonte * 57.3 * 1.05))
     const trazo = geoPath(proyeccion, ctx)
     ctx.beginPath()
     trazo({ type: 'Sphere' })
@@ -93,15 +120,13 @@ export function crearGlobo(geografia: Geografia, { alTocar, alAmpliar }: Opcione
     const frente = mirando()
     // Mientras gira no se dibujan las islas más pequeñas: así va fluido en el móvil. Al parar, vuelven.
     const minimo = dedos.size > 0 || animando ? 2.5 : 0.6
-    // Con el globo ampliado solo se ve una parte: lo de fuera tampoco se dibuja.
-    const horizonte = Math.asin(Math.min(1, Math.hypot(ancho, alto) / 2 / r))
-    const visibles = trozos.filter((t) => t.alcance * r > minimo && geoDistance(t.centro, frente) - t.alcance < horizonte)
-    pintarPaises(ctx, { paises: visibles.map((t) => t.forma), disputas: geografia.disputas }, proyeccion, relleno, colores)
-    for (const { codigo, centro, medida } of sitios) {
+    const visibles = datos.trozos.filter((t) => t.alcance * r > minimo && geoDistance(t.centro, frente) - t.alcance < horizonte)
+    pintarPaises(ctx, { paises: visibles.map((t) => t.forma), disputas: datos.disputas }, proyeccion, relleno, colores)
+    for (const { codigo, centro, medida } of datos.sitios) {
       if (medida * r >= PEQUENO || !deCara(centro)) continue
       const [x, y] = proyeccion(centro)!
       const como = relleno(codigo)
-      pintarPunto(ctx, x, y, como, como === 'nada' || como === 'continente' ? 1.6 : 4, colores)
+      pintarPunto(ctx, x, y, como, como === 'nada' ? 1.6 : 4, colores)
     }
   }
 
@@ -140,6 +165,7 @@ export function crearGlobo(geografia: Geografia, { alTocar, alAmpliar }: Opcione
     ampliacion = Math.min(ZOOM_MAXIMO, Math.max(1, ampliacion * cuanto))
     lienzo.classList.toggle('ampliado', ampliacion > 1)
     alAmpliar(ampliacion <= 1, ampliacion >= ZOOM_MAXIMO)
+    pedirDetalle()
     repintar()
   }
 
@@ -177,7 +203,8 @@ export function crearGlobo(geografia: Geografia, { alTocar, alAmpliar }: Opcione
   })
   lienzo.addEventListener('pointermove', (e) => {
     const antes = dedos.get(e.pointerId)
-    if (!antes) return
+    if (!antes) return senalar(e)
+    alPasar(null, e)
     const [dx, dy] = [e.clientX - antes.x, e.clientY - antes.y]
     dedos.set(e.pointerId, { x: e.clientX, y: e.clientY })
     arrastrado += Math.hypot(dx, dy)
@@ -191,6 +218,25 @@ export function crearGlobo(geografia: Geografia, { alTocar, alAmpliar }: Opcione
     giro = [giro[0] + dx * grados, Math.max(-85, Math.min(85, giro[1] - dy * grados))]
     repintar()
   })
+  /** Qué hay debajo del ratón. Como mucho, una vez por fotograma. */
+  let senalando = 0
+  function senalar(e: PointerEvent) {
+    if (e.pointerType !== 'mouse') return
+    conRaton = true
+    cancelAnimationFrame(senalando)
+    senalando = requestAnimationFrame(() => {
+      const caja = lienzo.getBoundingClientRect()
+      const codigo = paisEn(e.clientX - caja.left, e.clientY - caja.top)
+      alPasar(codigo ? { codigo } : null, e)
+      lienzo.classList.toggle('sobre-pais', codigo !== null && alTocar !== null)
+    })
+  }
+  lienzo.addEventListener('pointerleave', (e) => {
+    conRaton = false
+    cancelAnimationFrame(senalando)
+    alPasar(null, e)
+  })
+
   const soltar = (e: PointerEvent) => {
     dedos.delete(e.pointerId)
     separacion = 0
@@ -220,9 +266,10 @@ export function crearGlobo(geografia: Geografia, { alTocar, alAmpliar }: Opcione
     const r = radio()
     if (Math.hypot(x - ancho / 2, y - alto / 2) > r) return null
     const lugar = proyeccion.invert!([x, y])!
-    const debajo = geografia.paises.find((f) => geoContains(f, lugar))
-    const codigo = debajo && String(debajo.id)
-    const pequenos = sitios.filter((s) => s.medida * r < PEQUENO && deCara(s.centro))
+    // Primero se descarta por distancia: mirar forma por forma es caro para hacerlo al mover el ratón.
+    const debajo = datos.trozos.find((t) => geoDistance(t.centro, lugar) <= t.alcance && geoContains(t.forma, lugar))
+    const codigo = debajo && String(debajo.forma.id)
+    const pequenos = datos.sitios.filter((s) => s.medida * r < PEQUENO && deCara(s.centro))
     return elegirPais(
       codigo ?? null,
       pequenos.map((s) => {
@@ -254,24 +301,25 @@ export function crearGlobo(geografia: Geografia, { alTocar, alAmpliar }: Opcione
     const vigia = new IntersectionObserver(([e]) => (aLaVista = e!.isIntersecting))
     vigia.observe(lienzo)
     animar((t) => {
-      if (aLaVista && t - ultima > 30) {
+      if (!aLaVista || conRaton) ultima = t
+      else if (t - ultima > 30) {
         giro = [giro[0] + ((t - ultima) / 1000 / VUELTA) * 360, giro[1]]
         ultima = t
-      } else if (!aLaVista) ultima = t
+      }
       return t < VUELTA * 1000
     })
   }
 
   return {
     nodo: lienzo,
-    pintar(marcas, continentes) {
-      relleno = rellenos(marcas, continentes)
+    pintar(marcas) {
+      relleno = rellenos(marcas)
       // Solo la primera vez que hay países: luego, con la línea de tiempo, no debe ir dando saltos.
       if (!tocado && !casa && casaDe(marcas)) giro = mirarA((casa = casaDe(marcas)))
       repintar()
     },
-    acercar: () => ampliar(1.6),
-    alejar: () => ampliar(1 / 1.6),
+    acercar: () => ampliar(1.8),
+    alejar: () => ampliar(1 / 1.8),
     verTodo: () => ampliar(0),
     irA: (codigo) => girarHasta(mirarA(codigo)),
   }

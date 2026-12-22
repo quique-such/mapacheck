@@ -29,6 +29,7 @@ export const T = {
 
   mapa: 'Mapamundi',
   globo: 'Globo terráqueo con tus países',
+  mapaContinentes: 'Los continentes que has pisado',
   mapaError: 'No se ha podido cargar el mapa. El listado funciona igual.',
   reintentar: 'Volver a intentar',
   acercar: 'Acercar',
