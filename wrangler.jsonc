@@ -18,6 +18,6 @@
     { "name": "LIMITE_API", "namespace_id": "1002", "simple": { "limit": 120, "period": 60 } }
   ],
   // El identificador de Google es público; su secreto se guarda aparte, con `wrangler secret put GOOGLE_SECRETO`.
-  "vars": { "GOOGLE_ID": "" },
+  "vars": { "GOOGLE_ID": "147538507002-liq5nju6ajao5idfh6ervks1v5r90kpo.apps.googleusercontent.com" },
   "observability": { "enabled": false }
 }
