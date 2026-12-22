@@ -1,109 +1,106 @@
-import { calcularCifras } from '../comun/cifras'
-import { CONTINENTES } from '../comun/paises'
-import type { Continente, Marcas } from '../comun/tipos'
+import { calcularCifras, viajes } from '../comun/cifras'
+import { nombre } from '../comun/paises'
+import type { Marcas } from '../comun/tipos'
+import { cargarGeografia } from './geografia'
 import { ORDEN } from './listado'
-import { cargarTopologia, type Colores, dibujar } from './mapa'
+import { dibujarMapa, leerColores } from './mapa'
+import { TRAZOS } from './mapache'
 import { resumir, T } from './textos'
 
 const ANCHO = 1080
 const ALTO = 1350
 const MARGEN = 72
-const ALTO_MAPA = 562
+const TAPA = 372
 const NOMBRE = 'mapacheck.png'
 
-const letraTitulo = (puntos: number) => `700 ${puntos}px "Shantell Sans Variable", sans-serif`
-const letraNormal = (puntos: number) => `400 ${puntos}px "Atkinson Hyperlegible Next Variable", sans-serif`
+const letra = (puntos: number, peso: number) => `${peso} ${puntos}px "Onest Variable", sans-serif`
 
-/** Los colores que se ven en la página, en el modo claro u oscuro de quien mira. */
-function leerColores(): Colores {
-  const muestra = document.createElement('span')
-  document.body.append(muestra)
-  const color = (variable: string, continente = '') => {
-    muestra.dataset.continente = continente
-    muestra.style.color = `var(--${variable})`
-    return getComputedStyle(muestra).color
-  }
-  const porContinente = (variable: string) =>
-    Object.fromEntries(CONTINENTES.map((c) => [c, color(variable, c)])) as Record<Continente, string>
-  const colores = {
-    mar: color('mar'),
-    tierra: color('tierra'),
-    costa: color('costa'),
-    tinta: color('tinta'),
-    tintaSuave: color('tinta-suave'),
-    lapiz: porContinente('lapiz'),
-    vivido: porContinente('vivido'),
-  }
-  muestra.remove()
-  return colores
-}
-
+/** El pasaporte: la tapa con la cifra, el mapa, el progreso por continente y los últimos sellos. */
 export async function crearImagen(marcas: Marcas): Promise<Blob> {
-  const [topo] = await Promise.all([
-    cargarTopologia(),
-    document.fonts.load(letraTitulo(40)),
-    document.fonts.load(letraNormal(40)),
-  ])
+  const [geografia] = await Promise.all([cargarGeografia('mapa'), document.fonts.load(letra(40, 400)), document.fonts.load(letra(40, 800))])
   const colores = leerColores()
   const cifras = calcularCifras(marcas)
+  const { titulo, detalle } = resumir(cifras) ?? { titulo: T.titulo(0, 0), detalle: '' }
   const lienzo = document.createElement('canvas')
   lienzo.width = ANCHO
   lienzo.height = ALTO
   const ctx = lienzo.getContext('2d')!
-  const util = ANCHO - MARGEN * 2
 
   /** Escribe un texto, encogiéndolo si no cabe a lo ancho. */
-  function escribir(texto: string, x: number, y: number, puntos: number, letra: (puntos: number) => string, ancho = util) {
-    do ctx.font = letra(puntos)
+  function escribir(texto: string, x: number, y: number, puntos: number, peso: number, color: string, ancho = ANCHO - MARGEN - x) {
+    do ctx.font = letra(puntos, peso)
     while (ctx.measureText(texto).width > ancho && --puntos > 20)
+    ctx.fillStyle = color
     ctx.fillText(texto, x, y)
   }
+  function caja(x: number, y: number, ancho: number, alto: number, radio: number, color: string) {
+    ctx.beginPath()
+    ctx.roundRect(x, y, ancho, alto, radio)
+    ctx.fillStyle = color
+    ctx.fill()
+  }
 
-  ctx.fillStyle = colores.mar
+  ctx.fillStyle = colores.fondo
   ctx.fillRect(0, 0, ANCHO, ALTO)
-  ctx.fillStyle = colores.tinta
-  const { titulo, detalle } = resumir(cifras) ?? { titulo: T.titulo(0, 0), detalle: '' }
-  escribir(titulo, MARGEN, 156, 84, letraTitulo)
-  ctx.fillStyle = colores.tintaSuave
-  escribir(detalle, MARGEN, 214, 36, letraNormal)
 
+  // La tapa
+  ctx.fillStyle = colores.tinta
+  ctx.fillRect(0, 0, ANCHO, TAPA)
   ctx.save()
-  ctx.translate(0, 262)
-  dibujar(ctx, topo, marcas, ANCHO, ALTO_MAPA, colores)
+  ctx.translate(MARGEN - 6, 48)
+  ctx.scale(1.35, 1.35)
+  for (const { d, color } of TRAZOS) {
+    ctx.fillStyle = color
+    ctx.fill(new Path2D(d))
+  }
+  ctx.restore()
+  escribir('Mapacheck', MARGEN + 100, 108, 40, 800, '#fff')
+  const [, numero, resto] = /^(\d+)\s(.*)$/s.exec(titulo) ?? [null, '', titulo]
+  escribir(numero!, MARGEN, 316, 200, 800, colores.relleno.visitado)
+  const despues = MARGEN + ctx.measureText(numero!).width + 32
+  escribir(resto!, despues, 262, 60, 800, '#fff')
+  escribir(detalle, despues, 314, 32, 400, '#c9d3e6')
+
+  // El mapa
+  caja(0, TAPA, ANCHO, 566, 0, colores.mar)
+  ctx.save()
+  ctx.translate(0, TAPA + 8)
+  dibujarMapa(ctx, geografia, marcas, ANCHO, 550, colores)
   ctx.restore()
 
+  // Los continentes, en dos columnas
+  const columna = (ANCHO - MARGEN * 2 - 48) / 2
   ORDEN.forEach((continente, i) => {
     const { visitados, total } = cifras.porContinente[continente]
-    const y = 900 + i * 62
-    ctx.fillStyle = colores.tinta
-    escribir(T.continentes[continente], MARGEN, y, 34, letraTitulo, 330)
+    const x = MARGEN + (i % 2) * (columna + 48)
+    const y = 994 + Math.floor(i / 2) * 78
+    escribir(T.continentes[continente], x, y, 28, 600, colores.tinta, columna - 130)
     ctx.textAlign = 'right'
-    ctx.fillStyle = colores.tintaSuave
-    escribir(`${visitados}/${total}`, ANCHO - MARGEN, y, 34, letraNormal, 120)
+    escribir(T.deTantos(visitados, total), x + columna, y, 28, 400, colores.suave, 130)
     ctx.textAlign = 'left'
-
-    const [x, ancho, alto] = [430, 460, 24]
-    const cola = (largo: number) => {
-      ctx.beginPath()
-      ctx.roundRect(x, y - 23, largo, alto, [5, 12, 12, 5])
-    }
-    ctx.fillStyle = colores.tierra
-    cola(ancho)
-    ctx.fill()
-    if (visitados === 0) return
-    ctx.save()
-    cola(Math.max(12, (ancho * visitados) / total))
-    ctx.clip()
-    ctx.fillStyle = colores.lapiz[continente]
-    ctx.fillRect(x, y - 23, ancho, alto)
-    ctx.fillStyle = colores.vivido[continente]
-    for (let raya = x + 16; raya < x + ancho; raya += 27) ctx.fillRect(raya, y - 23, 11, alto)
-    ctx.restore()
+    caja(x, y + 16, columna, 12, 6, colores.raya)
+    if (visitados > 0) caja(x, y + 16, Math.max(12, (columna * visitados) / total), 12, 6, colores.relleno.visitado)
   })
 
-  ctx.fillStyle = colores.tinta
-  ctx.textAlign = 'right'
-  escribir('Mapacheck', ANCHO - MARGEN, ALTO - 48, 34, letraTitulo)
+  // Los sellos que quepan en dos filas
+  let [x, y] = [MARGEN, 1232]
+  ctx.font = letra(24, 700)
+  for (const { codigo, ano } of viajes(marcas)) {
+    const texto = `${nombre(codigo)} ${ano}`
+    const ancho = ctx.measureText(texto).width + 36
+    if (x + ancho > ANCHO - MARGEN) [x, y] = [MARGEN, y + 58]
+    if (y > 1290) break
+    ctx.beginPath()
+    ctx.roundRect(x, y, ancho, 46, 12)
+    ctx.lineWidth = 2.5
+    ctx.strokeStyle = colores.relleno.visitado
+    ctx.setLineDash([7, 5])
+    ctx.stroke()
+    ctx.setLineDash([])
+    ctx.fillStyle = colores.relleno.vivido
+    ctx.fillText(texto, x + 18, y + 32)
+    x += ancho + 14
+  }
 
   return new Promise((bien, mal) => lienzo.toBlob((b) => (b ? bien(b) : mal(new Error('Sin imagen'))), 'image/png'))
 }

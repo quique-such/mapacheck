@@ -6,16 +6,27 @@ import { feature } from 'topojson-client'
 import type { GeometryCollection, Topology } from 'topojson-specification'
 import { PAISES } from '../../src/comun/paises'
 
-const crudo = readFileSync(new URL('../../public/mapa.json', import.meta.url))
-const topo = JSON.parse(crudo.toString()) as Topology
-const paises = feature(topo, topo.objects.paises as GeometryCollection) as FeatureCollection<Geometry>
-const disputas = feature(topo, topo.objects.disputas as GeometryCollection<{ zona: string }>)
-
 const PUNTOS: Record<string, [number, number]> = {
   EH: [-13.5, 24.5], MA: [-7, 32], UA: [34.2, 45.2], SY: [35.8, 33], CY: [33.5, 35.27], SO: [45, 9.6], GF: [-53, 4],
   FR: [2, 47], XK: [20.9, 42.6], PS: [35.25, 32], IL: [34.9, 31.5], TW: [121, 23.8], RU: [40, 56], IN: [77, 35.4],
   SD: [28.4, 9.6],
 }
+
+function leer(archivo: string) {
+  const crudo = readFileSync(new URL(`../../public/${archivo}`, import.meta.url))
+  const topo = JSON.parse(crudo.toString()) as Topology
+  return {
+    crudo,
+    paises: feature(topo, topo.objects.paises as GeometryCollection) as FeatureCollection<Geometry>,
+    disputas: feature(topo, topo.objects.disputas as GeometryCollection<{ zona: string }>),
+  }
+}
+
+describe.each([
+  ['mapa.json', 300_000],
+  ['mapa-ligero.json', 80_000],
+])('%s', (archivo, maximo) => {
+const { crudo, paises, disputas } = leer(archivo)
 
 test.each(Object.entries(PUNTOS))('%s está en su sitio', (codigo, punto) => {
   expect(paises.features.filter((f) => geoContains(f, punto)).map((f) => f.id)).toEqual([codigo])
@@ -42,6 +53,7 @@ test('las fronteras en disputa están todas y donde toca', () => {
   expect(norte).toBeLessThan(37.5)
 })
 
-test('pesa menos de 300 KB comprimido', () => {
-  expect(gzipSync(crudo).length).toBeLessThan(300_000)
+test('no pesa demasiado comprimido', () => {
+  expect(gzipSync(crudo).length).toBeLessThan(maximo)
+})
 })

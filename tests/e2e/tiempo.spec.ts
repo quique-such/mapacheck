@@ -1,4 +1,4 @@
-import { expect, fila, marcar, pais, test, titulo } from './ayudas'
+import { expect, fila, marcar, pais, test, titulo, verMapa } from './ayudas'
 
 
 test('la línea de tiempo enseña los países hasta el año elegido', async ({ page }) => {
@@ -10,6 +10,7 @@ test('la línea de tiempo enseña los países hasta el año elegido', async ({ p
   await marcar(page, 'Japón', 'He estado', [2024])
   await expect(titulo(page)).toContainText('3 países')
   await expect(page.getByText('1 país sin año')).toBeVisible()
+  await verMapa(page)
 
   await linea.fill('2020')
   await expect(titulo(page)).toContainText('1 país en')
@@ -25,6 +26,7 @@ test('quitar el país del primer año no descuadra el mapa y la línea', async (
   await page.goto('/')
   await marcar(page, 'Italia', 'He estado', [2015])
   await marcar(page, 'Japón', 'He estado', [2020])
+  await verMapa(page)
   const linea = page.getByRole('slider', { name: 'Línea de tiempo' })
   await linea.fill('2016')
   await fila(page, 'Italia').click()

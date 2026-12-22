@@ -1,108 +1,143 @@
 import { calcularCifras, hastaAno } from '../comun/cifras'
 import type { Marcas } from '../comun/tipos'
 import { h } from './dom'
+import { cargarGeografia } from './geografia'
+import { crearGlobo } from './globo'
 import { pintarListado } from './listado'
-import { cargarTopologia, crearMapa, type Mapa, type Vista } from './mapa'
+import { crearMapa, type Vista } from './mapa'
 import { mapache } from './mapache'
-import { resumir, T } from './textos'
+import { crearPanel } from './panel'
+import { crearPasaporte } from './pasaporte'
+import { T } from './textos'
 import { crearTiempo } from './tiempo'
 import { boton, parrafo } from './ventana'
 
 interface Opciones {
   /** Lo que va a la derecha de la cabecera. */
   cabecera: HTMLElement
-  /** Entre el mapa y el listado. */
-  medio?: HTMLElement
+  buscador?: HTMLElement
+  /** Al final del panel de estadísticas. */
+  pieDePanel?: HTMLElement
+  /** El botón del pasaporte. */
+  compartir?: HTMLElement
   /** Debajo del listado. */
   pie?: HTMLElement
   /** Al tocar un país; null si el mapa es solo para mirar. */
   alTocar: ((codigo: string) => void) | null
 }
 
-/** La página: cifras, mapa, línea de tiempo y listado. La usan el mapa propio y el enlace público. */
-export function crearPantalla({ cabecera, medio, pie, alTocar }: Opciones): { nodos: HTMLElement[]; pintar(marcas: Marcas): void } {
-  let marcas: Marcas = {}
-  let mapa: Mapa | null = null
-  let vista: Vista = 'paises'
-  let ano: number | null = null
+const MODOS = ['globo', 'mapa', 'continentes'] as const
+type Modo = (typeof MODOS)[number]
 
-  const titulo = h('h1')
-  const detalle = h('p', { class: 'detalle' })
+/** La página: globo o mapa, estadísticas, pasaporte y listado. La usan el mapa propio y el enlace público. */
+export function crearPantalla({ cabecera, buscador, pieDePanel, compartir, pie, alTocar }: Opciones) {
+  let marcas: Marcas = {}
+  let modo: Modo = 'globo'
+  let ano: number | null = null
+  /** El mapa plano no se prepara hasta que se pide: pesa bastante más que el globo. */
+  const vistas: Partial<Record<'globo' | 'mapa', Vista>> = {}
+
   const lienzo = h('div', { class: 'lienzo' })
+  const panel = crearPanel(alTocar ? { titulo: T.vacio, detalle: T.vacioDetalle } : { titulo: T.vacioAjeno, detalle: '' }, pieDePanel ?? null)
+  const pasaporte = crearPasaporte(compartir ?? null)
   const listado = h('section', { class: 'listado', 'aria-label': T.lista })
   const zonaTiempo = h('div', { class: 'tiempo' })
   const tiempo = crearTiempo(zonaTiempo, (nuevo) => {
     ano = nuevo
-    pintarMapa()
+    pintarVisible()
   })
 
-  const vistas = h(
+  const cual = () => (modo === 'globo' ? 'globo' : 'mapa')
+  const redondo = (texto: string, signo: string, accion: (v: Vista) => void) =>
+    h('button', { type: 'button', class: 'redondo', 'aria-label': texto, title: texto, onClick: () => vistas[cual()] && accion(vistas[cual()]!) }, signo)
+  const acercar = redondo(T.acercar, '+', (v) => v.acercar())
+  const alejar = redondo(T.alejar, '−', (v) => v.alejar())
+  const todo = redondo(T.verTodo, '⤢', (v) => v.verTodo())
+  const limites = { globo: [true, false], mapa: [true, false] }
+  function ajustarBotones() {
+    const [alMinimo, alMaximo] = limites[cual()]
+    alejar.disabled = todo.disabled = alMinimo!
+    acercar.disabled = alMaximo!
+  }
+
+  const selector = h(
     'fieldset',
-    { class: 'vistas' },
+    { class: 'modos' },
     h('legend', { class: 'solo-lector' }, T.vista),
-    ...(['paises', 'continentes'] as const).map((v) =>
+    ...MODOS.map((m) =>
       h(
         'label',
         {},
-        h('input', {
-          type: 'radio',
-          name: 'vista',
-          value: v,
-          checked: v === vista,
-          onChange: () => {
-            vista = v
-            pintarMapa()
-          },
-        }),
-        h('span', {}, T.vistas[v]),
+        h('input', { type: 'radio', name: 'vista', value: m, checked: m === modo, onChange: () => cambiarModo(m) }),
+        h('span', {}, T.modos[m]),
       ),
     ),
   )
 
-  function pintarCifras(visibles: Marcas) {
-    const enBlanco = alTocar ? { titulo: T.vacio, detalle: T.vacioDetalle } : { titulo: T.vacioAjeno, detalle: '' }
-    const textos = resumir(calcularCifras(visibles)) ?? enBlanco
-    titulo.textContent = textos.titulo
-    detalle.textContent = textos.detalle
-  }
-
-  /** Lo que cambia con el año elegido: el listado siempre está entero. */
-  function pintarMapa() {
+  function pintarVisible() {
     const visibles = ano === null ? marcas : hastaAno(marcas, ano)
-    pintarCifras(visibles)
-    mapa?.pintar(visibles, vista)
+    panel.pintar(visibles, calcularCifras(visibles))
+    vistas[cual()]?.pintar(visibles, modo === 'continentes')
   }
 
-  async function cargarMapa() {
-    try {
-      mapa = crearMapa(lienzo, await cargarTopologia(), alTocar)
-      pintarMapa()
-    } catch {
-      lienzo.replaceChildren(h('div', { class: 'mapa-error' }, parrafo(T.mapaError), boton(T.reintentar, () => void cargarMapa())))
-    }
+  function cambiarModo(nuevo: Modo) {
+    modo = nuevo
+    void ponerVista()
   }
-  void cargarMapa()
+
+  async function ponerVista() {
+    const nombre = cual()
+    try {
+      vistas[nombre] ??= await (async () => {
+        const opciones = {
+          alTocar,
+          alAmpliar: (alMinimo: boolean, alMaximo: boolean) => {
+            limites[nombre] = [alMinimo, alMaximo]
+            ajustarBotones()
+          },
+        }
+        return nombre === 'globo'
+          ? crearGlobo(await cargarGeografia('mapa-ligero'), opciones)
+          : crearMapa(await cargarGeografia('mapa'), opciones)
+      })()
+    } catch {
+      if (nombre !== cual()) return
+      lienzo.replaceChildren(h('div', { class: 'mapa-error' }, parrafo(T.mapaError), boton(T.reintentar, () => void ponerVista())))
+      return
+    }
+    // Mientras se cargaba se ha podido cambiar de vista.
+    if (nombre !== cual()) return
+    const { nodo } = vistas[nombre]!
+    if (nodo.parentNode !== lienzo) lienzo.replaceChildren(nodo)
+    ajustarBotones()
+    pintarVisible()
+  }
+  ajustarBotones()
+  void ponerVista()
 
   return {
     nodos: [
-      h('header', { class: 'cabecera' }, h('div', { class: 'marca' }, mapache(), h('span', {}, 'Mapacheck')), cabecera),
       h(
-        'main',
-        {},
-        h('div', { class: 'cifras' }, titulo, detalle),
-        h('div', { class: 'zona-mapa' }, vistas, lienzo),
+        'div',
+        { class: 'escena' },
+        h('header', { class: 'cabecera' }, h('div', { class: 'marca' }, mapache(), h('span', {}, 'Mapacheck')), cabecera),
+        buscador ?? null,
+        lienzo,
+        h('div', { class: 'mandos' }, selector, acercar, alejar, todo),
         zonaTiempo,
-        medio ?? null,
-        listado,
-        pie ?? null,
+        panel.nodo,
       ),
+      h('main', {}, pasaporte.nodo, listado, pie ?? null),
       h('footer', { class: 'final' }, h('a', { href: '/privacidad' }, T.privacidad)),
     ],
-    pintar(nuevas) {
+    pintar(nuevas: Marcas) {
       marcas = nuevas
       ano = tiempo.actualizar(marcas)
-      pintarMapa()
+      pintarVisible()
+      pasaporte.pintar(marcas)
       pintarListado(listado, marcas, alTocar)
     },
+    /** Gira el globo hasta un país. */
+    irA: (codigo: string) => vistas[cual()]?.irA(codigo),
   }
 }

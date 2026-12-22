@@ -11,7 +11,7 @@ export default defineConfig({
   timeout: 20_000,
   expect: { timeout: 5_000 },
   reporter: 'line',
-  use: { baseURL: `http://localhost:${PUERTO}`, locale: 'es-ES', trace: 'retain-on-failure' },
+  use: { baseURL: `http://localhost:${PUERTO}`, locale: 'es-ES', contextOptions: { reducedMotion: 'reduce' }, trace: 'retain-on-failure' },
   projects: [
     { name: 'ordenador', use: { viewport: { width: 1280, height: 800 } } },
     { name: 'movil', use: { viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true } },

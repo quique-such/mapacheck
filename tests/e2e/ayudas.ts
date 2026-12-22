@@ -32,6 +32,12 @@ export async function marcar(page: Page, nombre: string, estado = 'He estado', a
   await expect(page.getByRole('dialog')).toBeHidden()
 }
 
+/** El mapa plano, que no se prepara hasta que se pide. */
+export async function verMapa(page: Page) {
+  await page.getByRole('radio', { name: 'Mapa', exact: true }).check({ force: true })
+  await expect(page.locator('.mapa-dibujo')).toBeVisible()
+}
+
 export const guardado = (page: Page) => expect(page.getByText('Guardado', { exact: true })).toBeVisible()
 export const lista = (page: Page) => page.getByRole('region', { name: 'Mis países' })
 export const pais = (page: Page, codigo: string) => page.locator(`[data-codigo="${codigo}"]`).first()

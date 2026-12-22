@@ -1,4 +1,4 @@
-import { calcularCifras, hastaAno, rangoAnos, sinAno } from '../../src/comun/cifras'
+import { calcularCifras, contarEstados, hastaAno, rangoAnos, sinAno, viajes } from '../../src/comun/cifras'
 import { m } from '../ayudas'
 
 test('vivido suma; quiero, quitado y otros destinos no', () => {
@@ -14,4 +14,19 @@ test('línea de tiempo', () => {
   expect(rangoAnos(x, 2026)).toEqual([2019, 2026])
   expect(rangoAnos({}, 2026)).toBeNull()
   expect(sinAno(x)).toBe(1)
+})
+
+test('los viajes salen del más reciente al más antiguo, sin los de «quiero ir»', () => {
+  const x = { IT: m('visitado', [2019, 2025]), ES: m('vivido', [2020]), PT: m('visitado'), FR: m('quitado', [2024]), DE: m('visitado', [2020]) }
+  expect(viajes(x)).toEqual([
+    { codigo: 'IT', ano: 2025 },
+    { codigo: 'DE', ano: 2020 },
+    { codigo: 'ES', ano: 2020 },
+    { codigo: 'IT', ano: 2019 },
+  ])
+})
+
+test('cuenta los países de cada estado', () => {
+  const x = { IT: m('visitado'), GL: m('visitado'), ES: m('vivido'), JP: m('quiero'), FR: m('quitado') }
+  expect(contarEstados(x)).toEqual({ visitado: 2, vivido: 1, quiero: 1 })
 })

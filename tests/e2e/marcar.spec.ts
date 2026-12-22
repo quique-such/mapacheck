@@ -1,14 +1,15 @@
-import { abrirFicha, expect, fila, guardado, lista, marcar, pais, test, titulo } from './ayudas'
+import { abrirFicha, expect, fila, guardado, lista, marcar, pais, test, titulo, verMapa } from './ayudas'
 
 test('marcar un país, recargar y quitarlo', async ({ page }) => {
   await page.goto('/')
   await expect(titulo(page)).toHaveText('¿Dónde has estado?')
   await marcar(page, 'Italia', 'He estado', [2019])
   await expect(titulo(page)).toContainText('1 país')
-  await expect(lista(page).getByText('1/44')).toBeVisible()
+  await expect(page.getByText('1 de 44')).toBeVisible()
   const suya = fila(page, 'Italia')
   await expect(suya).toContainText('2019')
   await expect.poll(() => suya.locator('img').evaluate((i: HTMLImageElement) => i.naturalWidth)).toBeGreaterThan(0)
+  await verMapa(page)
   await expect(pais(page, 'IT')).toHaveAttribute('data-estado', 'visitado')
   await guardado(page)
 
@@ -36,11 +37,12 @@ test('un territorio va en «Otros destinos» y no suma como país', async ({ pag
   await marcar(page, 'Groenlandia')
   await expect(lista(page).getByRole('heading', { name: 'Otros destinos' })).toBeVisible()
   await expect(titulo(page)).not.toContainText('país')
-  await expect(lista(page).getByText('0/23')).toBeVisible()
+  await expect(page.getByText('0 de 23')).toBeVisible()
 })
 
 test('tocar un país en el mapa abre su ficha', async ({ page }) => {
   await page.goto('/')
+  await verMapa(page)
   const caja = (await pais(page, 'BR').boundingBox())!
   await page.mouse.click(caja.x + caja.width / 2, caja.y + caja.height / 2)
   await expect(page.getByRole('dialog', { name: 'Brasil' })).toBeVisible()
@@ -48,6 +50,7 @@ test('tocar un país en el mapa abre su ficha', async ({ page }) => {
 
 test('tocar el punto del Vaticano no abre Italia', async ({ page }) => {
   await page.goto('/')
+  await verMapa(page)
   const caja = (await page.locator('circle[data-punto="VA"]').boundingBox())!
   await page.mouse.click(caja.x + caja.width / 2, caja.y + caja.height / 2)
   await expect(page.getByRole('dialog', { name: 'Ciudad del Vaticano' })).toBeVisible()
@@ -69,4 +72,44 @@ test('la página no se desborda a lo ancho', async ({ page }) => {
   await page.goto('/')
   await marcar(page, 'República Democrática del Congo', 'He estado', [2001, 2004, 2008, 2012, 2016, 2020])
   expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBeLessThanOrEqual(0)
+})
+
+test('el globo gira hasta el país buscado, y al tocarlo se abre su ficha', async ({ page }) => {
+  await page.goto('/')
+  await expect(page.locator('.globo')).toBeVisible()
+  await marcar(page, 'Brasil')
+  const caja = (await page.locator('.globo').boundingBox())!
+  await page.mouse.click(caja.x + caja.width / 2, caja.y + caja.height / 2)
+  await expect(page.getByRole('dialog', { name: 'Brasil' })).toBeVisible()
+})
+
+test('el globo se gira arrastrando, sin abrir ninguna ficha', async ({ page }) => {
+  await page.goto('/')
+  await marcar(page, 'Brasil')
+  const caja = (await page.locator('.globo').boundingBox())!
+  const [x, y] = [caja.x + caja.width / 2, caja.y + caja.height / 2]
+  await page.mouse.move(x, y)
+  await page.mouse.down()
+  await page.mouse.move(x + 120, y, { steps: 5 })
+  await page.mouse.up()
+  await expect(page.getByRole('dialog')).toBeHidden()
+  await page.mouse.click(x, y)
+  await expect(page.getByRole('dialog', { name: 'Brasil' })).toBeHidden()
+})
+
+test('en el globo también se pueden tocar los países pequeños', async ({ page }) => {
+  await page.goto('/')
+  await marcar(page, 'Malta')
+  const caja = (await page.locator('.globo').boundingBox())!
+  await page.mouse.click(caja.x + caja.width / 2, caja.y + caja.height / 2)
+  await expect(page.getByRole('dialog', { name: 'Malta' })).toBeVisible()
+})
+
+test('el pasaporte pone un sello por viaje', async ({ page }) => {
+  await page.goto('/')
+  await expect(page.getByRole('region', { name: 'Tu pasaporte' })).toBeHidden()
+  await marcar(page, 'Italia', 'He estado', [2019, 2025])
+  const pasaporte = page.getByRole('region', { name: 'Tu pasaporte' })
+  await expect(pasaporte.getByRole('listitem')).toHaveText(['Italia 2025', 'Italia 2019'])
+  await expect(pasaporte).toContainText('El último viaje, Italia en 2025')
 })

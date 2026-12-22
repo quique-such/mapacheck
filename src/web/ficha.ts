@@ -133,11 +133,9 @@ export function crearFicha(almacen: Almacen): (codigo: string) => void {
   })
 
   return (nuevo) => {
-    const pais = PAIS.get(nuevo)
-    if (!pais || almacen.conexion === 'borrado') return
+    if (!PAIS.has(nuevo) || almacen.conexion === 'borrado') return
     codigo = nuevo
     recordados = []
-    dialogo.dataset.continente = pais.continente
     cabecera.replaceChildren(bandera(codigo), nombre(codigo))
     leyenda.textContent = nombre(codigo)
     pintar()

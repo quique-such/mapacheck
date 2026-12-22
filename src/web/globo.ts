@@ -1,0 +1,235 @@
+import { geoContains, geoDistance, geoGraticule10, geoOrthographic, geoPath } from 'd3-geo'
+import { estadoVisible, viajes } from '../comun/cifras'
+import type { Marcas } from '../comun/tipos'
+import { h } from './dom'
+import { elegirPais, type Geografia, lugares, PEQUENO } from './geografia'
+import { leerColores, type OpcionesVista, pintarPaises, pintarPunto, rellenos, type Vista } from './mapa'
+import { T } from './textos'
+
+const ZOOM_MAXIMO = 12
+const MARGEN = 14
+/** Una vuelta entera de bienvenida, en segundos. Se para en cuanto se toca. */
+const VUELTA = 60
+const VIAJE = 700
+const CASA: [number, number] = [8, 28]
+
+type Giro = [number, number]
+
+/** Dónde mirar al empezar: donde se ha vivido o, si no, el último viaje. */
+function casaDe(marcas: Marcas): string | undefined {
+  return Object.keys(marcas).find((c) => estadoVisible(marcas[c]) === 'vivido') ?? viajes(marcas)[0]?.codigo
+}
+
+export function crearGlobo(geografia: Geografia, { alTocar, alAmpliar }: OpcionesVista): Vista {
+  const lienzo = h('canvas', { class: 'globo', role: 'img', 'aria-label': T.globo })
+  const ctx = lienzo.getContext('2d')!
+  const colores = leerColores()
+  const rejilla = geoGraticule10()
+  // El tamaño, en radianes: por el radio del globo da los píxeles.
+  const sitios = lugares(geografia.paises).map(({ codigo, centro, forma }) => {
+    const borde = forma ? Math.max(...forma.coordinates[0]!.map((p) => geoDistance(centro, p as [number, number]))) : 0
+    return { codigo, centro, medida: borde * 2 }
+  })
+  const centros = new Map(sitios.map((s) => [s.codigo, s.centro]))
+  const sinMovimiento = matchMedia('(prefers-reduced-motion: reduce)').matches
+
+  let giro: Giro = [-CASA[0], -CASA[1]]
+  let ampliacion = 1
+  let ancho = 0
+  let alto = 0
+  let relleno = rellenos({}, false)
+  let tocado = false
+  let fotograma = 0
+
+  const proyeccion = geoOrthographic().clipAngle(90)
+  const radio = () => (Math.min(ancho, alto) / 2 - MARGEN) * ampliacion
+
+  function dibujar() {
+    if (ancho === 0 || lienzo.offsetParent === null) return
+    const densidad = devicePixelRatio
+    ctx.setTransform(densidad, 0, 0, densidad, 0, 0)
+    ctx.clearRect(0, 0, ancho, alto)
+    const r = radio()
+    proyeccion.rotate(giro).translate([ancho / 2, alto / 2]).scale(r)
+    const trazo = geoPath(proyeccion, ctx)
+    ctx.beginPath()
+    trazo({ type: 'Sphere' })
+    ctx.fillStyle = colores.mar
+    ctx.fill()
+    ctx.beginPath()
+    trazo(rejilla)
+    ctx.lineWidth = 0.6
+    ctx.strokeStyle = colores.raya
+    ctx.stroke()
+    pintarPaises(ctx, geografia, proyeccion, relleno, colores)
+    for (const { codigo, centro, medida } of sitios) {
+      if (medida * r >= PEQUENO || !deCara(centro)) continue
+      const [x, y] = proyeccion(centro)!
+      const como = relleno(codigo)
+      pintarPunto(ctx, x, y, como, como === 'nada' || como === 'continente' ? 1.6 : 4, colores)
+    }
+  }
+
+  const mirando = (): [number, number] => [-giro[0], -giro[1]]
+  const deCara = (lugar: [number, number]) => geoDistance(lugar, mirando()) < Math.PI / 2 - 0.02
+
+  const repintar = () => {
+    cancelAnimationFrame(fotograma)
+    fotograma = requestAnimationFrame(dibujar)
+  }
+
+  /** Repite un paso en cada fotograma hasta que devuelve false. Otro movimiento lo sustituye. */
+  let movimiento = 0
+  function animar(paso: (transcurrido: number) => boolean) {
+    const suyo = ++movimiento
+    let inicio: number | null = null
+    const seguir = (ahora: number) => {
+      if (suyo !== movimiento) return
+      const otra = paso(ahora - (inicio ??= ahora))
+      dibujar()
+      if (otra) requestAnimationFrame(seguir)
+    }
+    requestAnimationFrame(seguir)
+  }
+
+  function parar() {
+    tocado = true
+    movimiento++
+  }
+
+  function ampliar(cuanto: number) {
+    parar()
+    ampliacion = Math.min(ZOOM_MAXIMO, Math.max(1, ampliacion * cuanto))
+    lienzo.classList.toggle('ampliado', ampliacion > 1)
+    alAmpliar(ampliacion <= 1, ampliacion >= ZOOM_MAXIMO)
+    repintar()
+  }
+
+  function girarHasta(destino: Giro) {
+    parar()
+    if (sinMovimiento) {
+      giro = destino
+      return repintar()
+    }
+    const desde = giro
+    // Por el camino más corto.
+    const vuelta = ((((destino[0] - desde[0]) % 360) + 540) % 360) - 180
+    animar((t) => {
+      const parte = Math.min(1, t / VIAJE)
+      const suave = 1 - (1 - parte) ** 3
+      giro = [desde[0] + vuelta * suave, desde[1] + (destino[1] - desde[1]) * suave]
+      return parte < 1
+    })
+  }
+
+  // Un dedo gira; dos dedos amplían. En vertical y sin ampliar, el dedo desplaza la página.
+  const dedos = new Map<number, { x: number; y: number }>()
+  let arrastrado = 0
+  let separacion = 0
+  const separados = () => {
+    const [a, b] = [...dedos.values()]
+    return a && b ? Math.hypot(a.x - b.x, a.y - b.y) : 0
+  }
+
+  lienzo.addEventListener('pointerdown', (e) => {
+    if (e.button) return
+    parar()
+    dedos.set(e.pointerId, { x: e.clientX, y: e.clientY })
+    lienzo.setPointerCapture(e.pointerId)
+    if (dedos.size === 1) arrastrado = 0
+    separacion = separados()
+  })
+  lienzo.addEventListener('pointermove', (e) => {
+    const antes = dedos.get(e.pointerId)
+    if (!antes) return
+    const [dx, dy] = [e.clientX - antes.x, e.clientY - antes.y]
+    dedos.set(e.pointerId, { x: e.clientX, y: e.clientY })
+    arrastrado += Math.hypot(dx, dy)
+    if (dedos.size > 1) {
+      const ahora = separados()
+      if (separacion > 0) ampliar(ahora / separacion)
+      separacion = ahora
+      return
+    }
+    const grados = 57.3 / radio()
+    giro = [giro[0] + dx * grados, Math.max(-85, Math.min(85, giro[1] - dy * grados))]
+    repintar()
+  })
+  const soltar = (e: PointerEvent) => {
+    dedos.delete(e.pointerId)
+    separacion = 0
+  }
+  lienzo.addEventListener('pointercancel', soltar)
+  lienzo.addEventListener('pointerup', (e) => {
+    const eraToque = dedos.size === 1 && arrastrado < 6
+    soltar(e)
+    if (!eraToque) return
+    const caja = lienzo.getBoundingClientRect()
+    const codigo = paisEn(e.clientX - caja.left, e.clientY - caja.top)
+    if (codigo) alTocar?.(codigo)
+  })
+  lienzo.addEventListener(
+    'wheel',
+    (e) => {
+      // Como en el mapa: la rueda sola desplaza la página.
+      if (!e.ctrlKey && !e.metaKey) return
+      e.preventDefault()
+      ampliar(Math.exp(-e.deltaY * 0.01))
+    },
+    { passive: false },
+  )
+
+  function paisEn(x: number, y: number): string | null {
+    const r = radio()
+    if (Math.hypot(x - ancho / 2, y - alto / 2) > r) return null
+    const lugar = proyeccion.invert!([x, y])!
+    const debajo = geografia.paises.find((f) => geoContains(f, lugar))
+    const codigo = debajo && String(debajo.id)
+    const pequenos = sitios.filter((s) => s.medida * r < PEQUENO && deCara(s.centro))
+    return elegirPais(
+      codigo ? { codigo, esPunto: pequenos.some((s) => s.codigo === codigo) } : null,
+      pequenos.map((s) => {
+        const [px, py] = proyeccion(s.centro)!
+        return { codigo: s.codigo, distancia: Math.hypot(px - x, py - y) }
+      }),
+    )
+  }
+
+  new ResizeObserver(() => {
+    const caja = lienzo.getBoundingClientRect()
+    if (caja.width === 0) return
+    ancho = caja.width
+    alto = caja.height
+    lienzo.width = Math.round(ancho * devicePixelRatio)
+    lienzo.height = Math.round(alto * devicePixelRatio)
+    dibujar()
+  }).observe(lienzo)
+
+  const mirarA = (codigo: string | undefined): Giro => {
+    const [lon, lat] = centros.get(codigo ?? '') ?? CASA
+    return [-lon, -Math.max(-60, Math.min(60, lat))]
+  }
+
+  let casa: string | undefined
+  if (!sinMovimiento)
+    animar((t) => {
+      giro = [mirarA(casa)[0] + (t / 1000 / VUELTA) * 360, giro[1]]
+      return t < VUELTA * 1000 && lienzo.isConnected
+    })
+
+  return {
+    nodo: lienzo,
+    pintar(marcas, continentes) {
+      relleno = rellenos(marcas, continentes)
+      if (!tocado && casaDe(marcas) !== casa) {
+        casa = casaDe(marcas)
+        giro = mirarA(casa)
+      }
+      repintar()
+    },
+    acercar: () => ampliar(1.6),
+    alejar: () => ampliar(1 / 1.6),
+    verTodo: () => ampliar(0),
+    irA: (codigo) => girarHasta(mirarA(codigo)),
+  }
+}

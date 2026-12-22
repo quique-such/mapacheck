@@ -150,12 +150,12 @@ export function crearEnlaces(almacen: Almacen, api: Api) {
   const pie = h(
     'div',
     { class: 'pie' },
-    boton(T.ensenar, ensenar),
     boton(T.otroDispositivo, privado),
     boton(T.borrar, borrar, 'discreto'),
   )
 
   return {
+    compartir: boton(T.ensenar, ensenar),
     botones: pie,
     abrirDesdeUrl,
     pintar() {

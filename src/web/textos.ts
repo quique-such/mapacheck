@@ -6,7 +6,7 @@ const cuantos = (n: number, uno: string, varios: string): string => `${n}\u00a0$
 
 export const T = {
   vacio: '¿Dónde has estado?',
-  vacioDetalle: 'Busca un país o tócalo en el mapa para empezar a colorearlo.',
+  vacioDetalle: 'Busca un país, o gira el globo y tócalo.',
   vacioAjeno: 'Este mapa aún está en blanco',
   titulo: (paises: number, continentes: number) =>
     `${cuantos(paises, 'país', 'países')} en ${cuantos(continentes, 'continente', 'continentes')}`,
@@ -27,13 +27,20 @@ export const T = {
   resultados: (n: number) => cuantos(n, 'resultado', 'resultados'),
 
   mapa: 'Mapamundi',
+  globo: 'Globo terráqueo con tus países',
   mapaError: 'No se ha podido cargar el mapa. El listado funciona igual.',
   reintentar: 'Volver a intentar',
   acercar: 'Acercar',
   alejar: 'Alejar',
   verTodo: 'Ver el mundo entero',
-  vista: 'Qué colorear',
-  vistas: { paises: 'Países', continentes: 'Continentes' },
+  vista: 'Cómo ver el mundo',
+  modos: { globo: 'Globo', mapa: 'Mapa', continentes: 'Continentes' },
+  deTantos: (n: number, total: number) => `${n} de ${total}`,
+
+  pasaporte: 'Tu pasaporte',
+  ultimoViaje: (resumen: string, pais: string, ano: number) => `${resumen}. El último viaje, ${pais} en ${ano}.`,
+  sinSellos: 'Pon el año a tus países y aquí saldrá un sello por cada viaje.',
+  masSellos: (n: number) => `y ${n} más`,
 
   tiempo: 'Línea de tiempo',
   tiempoTodo: 'Todo',

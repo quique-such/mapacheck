@@ -16,7 +16,7 @@ export function crearTiempo(donde: HTMLElement, alCambiar: (ano: number | null) 
   let ano: number | null = null
   let reloj: ReturnType<typeof setInterval> | undefined
 
-  const marcha = h('button', { type: 'button', class: 'boton-mapa', onClick: () => (reloj ? elegir(ano) : reproducir()) })
+  const marcha = h('button', { type: 'button', class: 'redondo', onClick: () => (reloj ? elegir(ano) : reproducir()) })
   const linea = h('input', { type: 'range', step: 1, 'aria-label': T.tiempo, onInput: () => elegir(Number(linea.value)) })
   const rotulo = h('output', { class: 'tiempo-ano' })
   const todo = boton(T.verTodoTiempo, () => elegir(null), 'discreto')

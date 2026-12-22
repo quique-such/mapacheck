@@ -1,5 +1,4 @@
-import '@fontsource-variable/atkinson-hyperlegible-next/wght.css'
-import '@fontsource-variable/shantell-sans/wght.css'
+import '@fontsource-variable/onest/wght.css'
 import './estilos.css'
 import type { Marcas } from '../comun/tipos'
 import { crearAlmacen } from './almacen'
@@ -36,11 +35,19 @@ function mapaPropio() {
   const cuenta = crearCuenta(almacen)
   const conexion = h('p', { class: 'conexion', role: 'status' })
   const pantalla = crearPantalla({
-    cabecera: h('div', { class: 'cabecera-lado' }, conexion, cuenta.lugar),
-    medio: crearBuscador(() => almacen.marcas, abrirFicha),
+    cabecera: cuenta.lugar,
+    buscador: crearBuscador(() => almacen.marcas, abrir),
+    pieDePanel: conexion,
+    compartir: enlaces.compartir,
     pie: enlaces.botones,
     alTocar: abrirFicha,
   })
+
+  /** Desde el buscador, el globo gira hasta el país mientras se abre su ficha. */
+  function abrir(codigo: string) {
+    pantalla.irA(codigo)
+    abrirFicha(codigo)
+  }
 
   let pintadas: Marcas | null = null
   function pintar() {

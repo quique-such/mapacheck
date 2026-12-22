@@ -112,5 +112,12 @@ topo.objects = {
 }
 
 await writeFile(SALIDA, JSON.stringify(topo))
+
+// El globo se redibuja entero al girar: usa una versión con muchos menos puntos.
+const ligera = await mapshaper.applyCommands(
+  '-i mapa.json -target paises,disputas -simplify 20% keep-shapes -o mapa-ligero.json format=topojson target=paises,disputas id-field=id',
+  { 'mapa.json': JSON.stringify(topo) },
+)
+await writeFile(new URL('../public/mapa-ligero.json', import.meta.url), ligera['mapa-ligero.json'])
 for (const [nombre, lineas] of Object.entries(disputas)) console.log(nombre, lineas.length, lineas.flat().length)
 console.log('varias piezas:', [...grupos].filter(([, g]) => g.length > 1).map(([id, g]) => `${id}×${g.length}`).join(' '))

@@ -48,6 +48,24 @@ export function calcularCifras(marcas: Marcas): Cifras {
   }
 }
 
+export function contarEstados(marcas: Marcas): Record<Estado, number> {
+  const cuentas: Record<Estado, number> = { visitado: 0, vivido: 0, quiero: 0 }
+  for (const codigo of puestos(marcas)) cuentas[estadoVisible(marcas[codigo])!]++
+  return cuentas
+}
+
+export interface Viaje {
+  codigo: string
+  ano: number
+}
+
+/** Un viaje por cada país y año, del más reciente al más antiguo. */
+export const viajes = (marcas: Marcas): Viaje[] =>
+  Object.entries(marcas)
+    .filter(([, x]) => estuvo(x))
+    .flatMap(([codigo, x]) => x.anos.map((ano) => ({ codigo, ano })))
+    .sort((a, b) => b.ano - a.ano || a.codigo.localeCompare(b.codigo))
+
 /** Los países en los que se había estado al acabar ese año. */
 export const hastaAno = (marcas: Marcas, ano: number): Marcas =>
   Object.fromEntries(
