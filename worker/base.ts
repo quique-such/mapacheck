@@ -5,21 +5,23 @@ export interface Mapa {
   publico: string | null
   marcas: Marcas
   version: number
+  /** La clave con la que se ha abierto es de un dispositivo que entró con Google. */
   conCuenta: boolean
 }
 
-type Fila = Omit<Mapa, 'marcas' | 'conCuenta'> & { marcas: string; conCuenta: number }
+type Fila = Omit<Mapa, 'marcas' | 'conCuenta'> & { marcas: string; conCuenta?: number }
 
 const INTENTOS = 3
-const CAMPOS = 'id, publico, marcas, version, EXISTS (SELECT 1 FROM cuentas WHERE mapa = mapas.id) AS conCuenta'
-/** El mapa que abre una clave: el suyo, o el de la cuenta con la que se entró en ese dispositivo. */
+const CAMPOS = 'id, publico, marcas, version'
+/** El mapa que abre una clave: el suyo, o aquel al que se le dio acceso. */
 const CUAL = 'id = COALESCE((SELECT mapa FROM accesos WHERE id = ?1), ?1)'
 
 const aMapa = (fila: Fila | null): Mapa | null =>
   fila && { ...fila, marcas: JSON.parse(fila.marcas) as Marcas, conCuenta: fila.conCuenta === 1 }
 
 export async function buscar(bd: D1Database, id: string): Promise<Mapa | null> {
-  return aMapa(await bd.prepare(`SELECT ${CAMPOS} FROM mapas WHERE ${CUAL}`).bind(id).first<Fila>())
+  const conCuenta = 'EXISTS (SELECT 1 FROM accesos WHERE id = ?1 AND cuenta IS NOT NULL) AS conCuenta'
+  return aMapa(await bd.prepare(`SELECT ${CAMPOS}, ${conCuenta} FROM mapas WHERE ${CUAL}`).bind(id).first<Fila>())
 }
 
 export async function buscarPublico(bd: D1Database, codigo: string): Promise<Mapa | null> {
@@ -100,7 +102,7 @@ export async function asegurarMapa(bd: D1Database, cuenta: string, id: string, a
   return mapa
 }
 
-/** Da a otra clave acceso a un mapa que ya existe. */
-export async function darAcceso(bd: D1Database, id: string, mapa: string, ahora: number): Promise<void> {
-  await bd.prepare('INSERT INTO accesos (id, mapa, creado) VALUES (?, ?, ?)').bind(id, mapa, ahora).run()
+/** Da a otra clave acceso a un mapa que ya existe. Con cuenta, si el dispositivo ha entrado con Google. */
+export async function darAcceso(bd: D1Database, id: string, mapa: string, cuenta: string | null, ahora: number): Promise<void> {
+  await bd.prepare('INSERT INTO accesos (id, mapa, cuenta, creado) VALUES (?, ?, ?, ?)').bind(id, mapa, cuenta, ahora).run()
 }

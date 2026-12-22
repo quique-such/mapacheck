@@ -74,9 +74,10 @@ const ALCANCE_MAR = 22
 const ALCANCE_TIERRA = 6
 
 /** Qué país se ha tocado: un punto cercano o, si no hay, lo que haya debajo. */
-export function elegirPais(debajo: { codigo: string; esPunto: boolean } | null, puntos: Cerca[]): string | null {
-  const alcance = debajo && !debajo.esPunto ? ALCANCE_TIERRA : ALCANCE_MAR
+export function elegirPais(debajo: string | null, puntos: Cerca[]): string | null {
+  // Un país que se enseña con un punto no estorba a los de al lado.
+  const alcance = debajo && !puntos.some((p) => p.codigo === debajo) ? ALCANCE_TIERRA : ALCANCE_MAR
   let mejor: Cerca | null = null
   for (const p of puntos) if (p.distancia <= alcance && (!mejor || p.distancia < mejor.distancia)) mejor = p
-  return mejor?.codigo ?? debajo?.codigo ?? null
+  return mejor?.codigo ?? debajo
 }

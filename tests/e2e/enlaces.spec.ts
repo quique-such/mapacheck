@@ -120,6 +120,8 @@ test('el enlace público enseña el mapa sin dejar cambiarlo', async ({ page, ot
   await expect(lista(otro).getByText('Italia')).toBeVisible()
   await expect(lista(otro).getByRole('button')).toHaveCount(0)
   await expect(otro.getByRole('combobox')).toHaveCount(0)
+  await expect(otro.getByRole('heading', { name: 'Pasaporte', exact: true })).toBeVisible()
+  await expect(otro.getByText(/tu pasaporte|mis países/i)).toHaveCount(0)
   await otro.getByRole('link', { name: 'Hacer mi mapa' }).click()
   await expect(fila(otro, 'Japón')).toBeVisible()
   await expect(fila(otro, 'Italia')).toBeHidden()

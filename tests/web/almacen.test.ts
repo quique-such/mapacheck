@@ -70,7 +70,7 @@ function servidorFalso(inicial: Marcas | null = null) {
 
 type Servidor = ReturnType<typeof servidorFalso>
 const abrirPestana = (s: Servidor, storage: Storage | null) =>
-  crearAlmacen({ api: crearApi(s.fetch), storage, ahora: () => Date.now() })
+  crearAlmacen({ api: crearApi((url, init) => s.fetch(url, init)), storage, ahora: () => Date.now() })
 
 const pasar = (ms: number) => vi.advanceTimersByTimeAsync(ms)
 
@@ -349,6 +349,24 @@ test('pedir el enlace público sin cookie vuelve a crear el mapa y sigue', async
   s.cookie = false
   expect(await a.activarPublico()).toBe('codigo')
   expect(s.mapa).toHaveProperty('JP')
+})
+
+test('si se pierde la cookie y luego falla la red, se vuelve a intentar', async () => {
+  const s = servidorFalso({ JP: m('visitado', [], 5) })
+  const a = abrirPestana(s, storageFalso())
+  await a.iniciar()
+  s.cookie = false
+  const pedir = s.fetch
+  s.fetch = async (url, init) => {
+    if (init?.method === 'POST') throw new TypeError('Failed to fetch')
+    return pedir(url, init)
+  }
+  await expect(a.clave()).rejects.toThrow()
+  expect(a.conexion).toBe('sin-conexion')
+  s.fetch = pedir
+  await pasar(5000)
+  expect(s.cuantas('POST /api/mapas')).toBe(1)
+  expect(a.conexion).toBe('guardado')
 })
 
 test('borrar sin conexión avisa y no pierde nada', async () => {

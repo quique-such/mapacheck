@@ -70,7 +70,7 @@ test('guardar con Google y entrar desde otro dispositivo', async () => {
 
   // El enlace privado del segundo dispositivo también vale.
   const c = new Navegador()
-  expect(await c.pedir('POST', '/api/abrir', { clave: await b.clave() })).toMatchObject({ estado: 200, datos: { conCuenta: true } })
+  expect(await c.pedir('POST', '/api/abrir', { clave: await b.clave() })).toMatchObject({ estado: 200, datos: { conCuenta: false } })
 })
 
 test('entrar sin tener ningún mapa prepara uno vacío en la cuenta', async () => {
@@ -116,15 +116,53 @@ test('dos dispositivos que entran a la vez por primera vez acaban en el mismo ma
   expect((await b.leer()).datos.marcas).toHaveProperty('JP')
 })
 
-test('volver a entrar en el mismo mapa no pregunta ni cambia la clave', async () => {
+test('que otra persona guarde mi mapa con su cuenta no hace que parezca guardado en la mía', async () => {
+  const [ana, luis, suCuenta, miCuenta] = [new Navegador(), new Navegador(), quien(), quien()]
+  await ana.crear()
+  await luis.pedir('POST', '/api/abrir', { clave: await ana.clave() })
+  await irAGoogle(luis, suCuenta)
+  expect((await unir(luis)).datos.conCuenta).toBe(true)
+  expect((await ana.leer()).datos.conCuenta).toBe(false)
+  await irAGoogle(ana, miCuenta)
+  expect((await unir(ana)).datos).toMatchObject({ resultado: 'unido', conCuenta: true, marcas: { IT: {} } })
+
+  // Quien abre el enlace de alguien con cuenta tampoco está en esa cuenta.
+  const otro = new Navegador()
+  expect((await otro.pedir('POST', '/api/abrir', { clave: await ana.clave() })).datos.conCuenta).toBe(false)
+  expect((await otro.leer()).datos).toMatchObject({ conCuenta: false, marcas: { IT: {} } })
+})
+
+test('si el mapa de la cuenta está vacío, se guarda el de aquí sin preguntar', async () => {
+  const [portatil, movil, yo] = [new Navegador(), new Navegador(), quien()]
+  await irAGoogle(portatil, yo)
+  await unir(portatil)
+  await movil.crear({ JP: m('visitado', [], 1) })
+  await irAGoogle(movil, yo)
+  expect((await unir(movil)).datos).toMatchObject({ resultado: 'abierto', marcas: { JP: {} } })
+  expect((await portatil.leer()).datos.marcas).toHaveProperty('JP')
+})
+
+test('mirar un enlace dice si es el mapa que ya hay aquí, aunque la clave sea otra', async () => {
+  const [a, b, c, yo] = [new Navegador(), new Navegador(), new Navegador(), quien()]
+  await a.crear()
+  const clave = await a.clave()
+  await irAGoogle(a, yo)
+  await unir(a)
+  await irAGoogle(b, yo)
+  await unir(b)
+  expect((await b.pedir('POST', '/api/abrir', { clave, mirar: true })).datos.esElDeAqui).toBe(true)
+  await c.crear({ JP: m('visitado') })
+  expect((await c.pedir('POST', '/api/abrir', { clave, mirar: true })).datos.esElDeAqui).toBe(false)
+  expect((await new Navegador().pedir('POST', '/api/abrir', { clave, mirar: true })).datos.esElDeAqui).toBe(false)
+})
+
+test('volver a entrar en el mismo mapa no pregunta ni pierde nada', async () => {
   const [a, yo] = [new Navegador(), quien()]
   await a.crear()
   await irAGoogle(a, yo)
   await unir(a)
-  const antes = a.cookie
   await irAGoogle(a, yo)
-  expect((await unir(a)).datos.resultado).toBe('abierto')
-  expect(a.cookie).toBe(antes)
+  expect((await unir(a)).datos).toMatchObject({ resultado: 'abierto', conCuenta: true, marcas: { IT: {} } })
 })
 
 test('otra persona no entra en mi mapa', async () => {

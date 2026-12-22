@@ -108,12 +108,12 @@ export function crearEnlaces(almacen: Almacen, api: Api) {
       // Hasta que el servidor no conteste no se sabe si aquí ya había un mapa.
       if (almacen.conexion !== 'guardado') await almacen.recoger()
       if (almacen.conexion === 'sin-conexion') throw new SinConexion()
-      const { marcas } = await api.mirar(clave)
+      const { marcas, esElDeAqui } = await api.mirar(clave)
+      if (esElDeAqui) return await almacen.recoger()
       const paises = puestos(marcas).length
       if (almacen.conexion === 'borrado') almacen.empezarDeCero()
       if (puestos(almacen.marcas).length === 0) return confirmar(clave, paises)
       const actual = await almacen.clave()
-      if (actual === clave) return
       preguntarMapa(almacen, {
         detalle: T.yaTienesDetalle(paises),
         usar: T.usarEnlace,
@@ -159,7 +159,8 @@ export function crearEnlaces(almacen: Almacen, api: Api) {
     botones: pie,
     abrirDesdeUrl,
     pintar() {
-      pie.hidden = puestos(almacen.marcas).length === 0
+      // Con cuenta siempre se puede borrar todo, aunque no quede ningún país.
+      pie.hidden = Object.keys(almacen.marcas).length === 0 && !almacen.conCuenta
       if (almacen.conexion === 'borrado') avisarBorrado()
       // Se ha resuelto por otro lado: con un enlace, o en otra pestaña.
       else aviso?.cerrar()

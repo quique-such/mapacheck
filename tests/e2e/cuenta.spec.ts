@@ -101,6 +101,40 @@ test('salir deja este navegador en blanco y el mapa sigue en la cuenta', async (
   await expect(fila(page, 'Italia')).toBeVisible()
 })
 
+test('con cuenta y sin países se puede borrar todo', async ({ page }) => {
+  await google(page, nueva())
+  await page.goto('/')
+  await expect(boton(page, 'Borrar mi mapa')).toBeHidden()
+  await page.getByRole('link', { name: 'Entrar con Google' }).click()
+  await boton(page, 'Borrar mi mapa').click()
+  await boton(page, 'Borrar para siempre').click()
+  await expect(page.getByRole('link', { name: 'Entrar con Google' })).toBeVisible()
+})
+
+test('abrir mi propio enlace en un dispositivo con mi cuenta no pregunta nada', async ({ page, otroDispositivo }) => {
+  const yo = nueva()
+  await google(page, yo)
+  await page.goto('/')
+  await marcar(page, 'Italia')
+  await guardado(page)
+  await boton(page, 'Seguir en otro dispositivo').click()
+  const enlace = await page.getByLabel('Enlace privado').inputValue()
+  await boton(page, 'Cerrar').click()
+  await page.getByRole('link', { name: 'Guardar con Google' }).click()
+  await boton(page, 'Cerrar').click()
+  const otro = await otroDispositivo()
+  await google(otro, yo)
+  await otro.goto('/')
+  await otro.getByRole('link', { name: 'Entrar con Google' }).click()
+  await expect(fila(otro, 'Italia')).toBeVisible()
+  const mirado = otro.waitForResponse('**/api/abrir')
+  await otro.goto(enlace)
+  await mirado
+  await otro.waitForTimeout(300)
+  await expect(otro.getByRole('dialog')).toHaveCount(0)
+  await expect(fila(otro, 'Italia')).toBeVisible()
+})
+
 test('decir que no en Google no cambia nada', async ({ page }) => {
   await google(page, nueva(), 'no')
   await page.goto('/')

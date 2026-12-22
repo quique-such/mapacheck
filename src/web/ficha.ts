@@ -1,14 +1,12 @@
 import { estadoVisible } from '../comun/cifras'
 import { PRIMER_ANO } from '../comun/marcas'
 import { nombre, PAIS } from '../comun/paises'
-import type { Estado } from '../comun/tipos'
+import { type Estado, ESTADOS } from '../comun/tipos'
 import type { Almacen } from './almacen'
 import { bandera } from './banderas'
 import { h } from './dom'
 import { T } from './textos'
 import { boton, botones } from './ventana'
-
-const ESTADOS: Estado[] = ['visitado', 'vivido', 'quiero']
 
 /** La ficha de un país: su estado y sus años. Todo se guarda al momento. */
 export function crearFicha(almacen: Almacen): (codigo: string) => void {
@@ -45,7 +43,7 @@ export function crearFicha(almacen: Almacen): (codigo: string) => void {
         'label',
         { class: 'estado' },
         campo,
-        h('span', { class: `muestra ${ESTADOS[i]}`, 'aria-hidden': 'true' }),
+        h('span', { class: `luz ${ESTADOS[i]}`, 'aria-hidden': 'true' }),
         h('span', {}, T.estados[ESTADOS[i]!]),
       ),
     ),

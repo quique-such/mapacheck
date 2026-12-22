@@ -242,11 +242,16 @@ export function crearAlmacen({ api, storage, ahora, candado = (tarea) => tarea()
       })
     })
 
+  /** Deja el servidor al día, o falla diciendo que no hay conexión. */
+  async function ponerAlDiaElServidor(tarea: () => Promise<void>) {
+    await probar(tarea)
+    if (conexion() !== 'guardado') throw new SinConexion('No se ha podido enviar lo pendiente')
+  }
+
   /** Para lo que necesita que el servidor tenga ya el mapa entero. Si la tarea falla, se sabe por qué. */
   const conTodoEnviado = <T>(tarea: () => Promise<T>): Promise<T> =>
     enCola(async () => {
-      await probar(mandarPendientes)
-      if (conexion() !== 'guardado') throw new SinConexion('No se ha podido enviar lo pendiente')
+      await ponerAlDiaElServidor(mandarPendientes)
       try {
         return await tarea()
       } catch (error) {
@@ -256,8 +261,10 @@ export function crearAlmacen({ api, storage, ahora, candado = (tarea) => tarea()
         }
         if (!sinClave(error)) throw error
         // Sin cookie: se crea el mapa con lo que hay aquí y se vuelve a pedir.
-        await traer()
-        await mandarPendientes()
+        await ponerAlDiaElServidor(async () => {
+          await traer()
+          await mandarPendientes()
+        })
         return tarea()
       }
     })

@@ -10,6 +10,7 @@ export const T = {
   vacioAjeno: 'Este mapa aún está en blanco',
   titulo: (paises: number, continentes: number) =>
     `${cuantos(paises, 'país', 'países')} en ${cuantos(continentes, 'continente', 'continentes')}`,
+  sinPaises: 'países todavía',
   tituloOtros: (otros: number) => cuantos(otros, 'destino', 'destinos'),
   porcentaje: (n: number) => (n === 0 ? 'Menos del 1 % del mundo.' : `El ${n} % del mundo.`),
   otros: (n: number) => `Además, ${cuantos(n, 'destino que no suma', 'destinos que no suman')} como país.`,
@@ -38,6 +39,8 @@ export const T = {
   deTantos: (n: number, total: number) => `${n} de ${total}`,
 
   pasaporte: 'Tu pasaporte',
+  pasaporteAjeno: 'Pasaporte',
+  sinViajes: 'Marca un país en el que hayas estado y aquí saldrá su sello.',
   ultimoViaje: (resumen: string, pais: string, ano: number) => `${resumen}. El último viaje, ${pais} en ${ano}.`,
   sinSellos: 'Pon el año a tus países y aquí saldrá un sello por cada viaje.',
   masSellos: (n: number) => `y ${n} más`,
@@ -122,6 +125,7 @@ export const T = {
   noDisponibleDetalle: 'Quien lo compartió ha desactivado el enlace o ha borrado el mapa.',
 
   lista: 'Mis países',
+  listaAjena: 'Países',
   otrosDestinos: 'Otros destinos',
   otrosDestinosDetalle: 'Se colorean en el mapa, pero no suman como país.',
   continentes: {
@@ -135,12 +139,21 @@ export const T = {
   } satisfies Record<Continente, string>,
 }
 
-/** El titular del mapa: el mismo en la página y en la imagen. Null si no hay nada marcado. */
-export function resumir({ paises, continentes, porcentaje, otros }: Cifras): { titulo: string; detalle: string } | null {
+export interface Resumen {
+  titulo: string
+  /** El titular partido, para poner la cifra en grande. */
+  numero: number
+  resto: string
+  detalle: string
+}
+
+/** El titular del mapa: el mismo en la página y en la imagen. Null si no se ha estado en ningún sitio. */
+export function resumir({ paises, continentes, porcentaje, otros }: Cifras): Resumen | null {
+  const partir = (titulo: string, numero: number) => ({ titulo, numero, resto: titulo.slice(String(numero).length).trim() })
   if (paises > 0)
     return {
-      titulo: T.titulo(paises, continentes),
+      ...partir(T.titulo(paises, continentes), paises),
       detalle: otros > 0 ? `${T.porcentaje(porcentaje)} ${T.otros(otros)}` : T.porcentaje(porcentaje),
     }
-  return otros > 0 ? { titulo: T.tituloOtros(otros), detalle: T.otrosDestinosDetalle } : null
+  return otros > 0 ? { ...partir(T.tituloOtros(otros), otros), detalle: T.otrosDestinosDetalle } : null
 }

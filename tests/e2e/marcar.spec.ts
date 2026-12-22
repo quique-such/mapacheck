@@ -8,6 +8,8 @@ test('marcar un país, recargar y quitarlo', async ({ page }) => {
   await expect(page.getByText('1 de 44')).toBeVisible()
   const suya = fila(page, 'Italia')
   await expect(suya).toContainText('2019')
+  // Las banderas no se descargan hasta que se ven.
+  await suya.scrollIntoViewIfNeeded()
   await expect.poll(() => suya.locator('img').evaluate((i: HTMLImageElement) => i.naturalWidth)).toBeGreaterThan(0)
   await verMapa(page)
   await expect(pais(page, 'IT')).toHaveAttribute('data-estado', 'visitado')
@@ -114,17 +116,36 @@ test('el pasaporte pone un sello por viaje', async ({ page }) => {
   await expect(pasaporte).toContainText('El último viaje, Italia en 2025')
 })
 
-for (const ancho of [360, 700, 900, 1000, 1180, 1210, 1440])
-  test(`a ${ancho} px de ancho no se pisa nada`, async ({ page }) => {
+test('no se pisa nada en ningún ancho', async ({ page }) => {
+  await page.goto('/')
+  await marcar(page, 'Italia', 'He estado', [2019])
+  for (const ancho of [360, 700, 900, 1000, 1180, 1210, 1440]) {
     await page.setViewportSize({ width: ancho, height: 800 })
-    await page.goto('/')
-    await marcar(page, 'Italia', 'He estado', [2019])
     const pisados = await page.evaluate(() => {
       const cajas = ['.modos', '.tiempo', '.panel', '.zona', '.cabecera', '.pasaporte'].map((s) => [s, document.querySelector(s)!.getBoundingClientRect()] as const)
       return cajas.flatMap(([a, x], i) =>
         cajas.slice(i + 1).flatMap(([b, y]) => (x.left < y.right - 1 && y.left < x.right - 1 && x.top < y.bottom - 1 && y.top < x.bottom - 1 ? [`${a} y ${b}`] : [])),
       )
     })
-    expect(pisados).toEqual([])
-    expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBeLessThanOrEqual(0)
-  })
+    expect(pisados, `a ${ancho} px`).toEqual([])
+    expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth), `a ${ancho} px`).toBeLessThanOrEqual(0)
+  }
+})
+
+test('tocar el globo con el dedo abre la ficha, y se queda abierta', async ({ page, hasTouch }) => {
+  test.skip(!hasTouch, 'solo en pantallas táctiles')
+  await page.goto('/')
+  await marcar(page, 'Brasil')
+  const caja = (await page.locator('.globo').boundingBox())!
+  await page.touchscreen.tap(caja.x + caja.width / 2, caja.y + caja.height / 2)
+  await page.waitForTimeout(400)
+  await expect(page.getByRole('dialog', { name: 'Brasil' })).toBeVisible()
+  await expect(page.getByRole('radio', { name: 'He estado' })).toBeChecked()
+})
+
+test('con solo «Quiero ir» también se puede enseñar el mapa', async ({ page }) => {
+  await page.goto('/')
+  await marcar(page, 'Japón', 'Quiero ir')
+  await page.getByRole('button', { name: 'Enseñar mi mapa' }).click()
+  await expect(page.getByRole('img', { name: 'Tu mapa' })).toBeVisible()
+})

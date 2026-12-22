@@ -1,12 +1,9 @@
 import { estadoVisible, puestos } from '../comun/cifras'
-import { CONTINENTES, nombre, PAIS } from '../comun/paises'
+import { nombre, ORDEN, PAIS } from '../comun/paises'
 import type { Marcas } from '../comun/tipos'
 import { bandera } from './banderas'
 import { h } from './dom'
 import { T } from './textos'
-
-/** Los continentes que cuentan. */
-export const ORDEN = CONTINENTES.filter((c) => c !== 'antartida')
 
 /** Con `alTocar` a null el listado es solo para mirar. */
 export function pintarListado(donde: HTMLElement, marcas: Marcas, alTocar: ((codigo: string) => void) | null) {
@@ -33,7 +30,7 @@ export function pintarListado(donde: HTMLElement, marcas: Marcas, alTocar: ((cod
   const cuenta = (codigo: string) => PAIS.get(codigo)!.cuenta
   donde.hidden = codigos.length === 0
   donde.replaceChildren(
-    h('h2', {}, T.lista),
+    h('h2', {}, alTocar ? T.lista : T.listaAjena),
     ...ORDEN.flatMap((continente) =>
       grupo(T.continentes[continente], codigos.filter((c) => cuenta(c) && PAIS.get(c)!.continente === continente)),
     ),

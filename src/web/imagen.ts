@@ -1,10 +1,9 @@
 import { calcularCifras, viajes } from '../comun/cifras'
-import { nombre } from '../comun/paises'
+import { nombre, ORDEN } from '../comun/paises'
 import type { Marcas } from '../comun/tipos'
 import { cargarGeografia } from './geografia'
-import { ORDEN } from './listado'
-import { dibujarMapa, leerColores } from './mapa'
 import { TRAZOS } from './mapache'
+import { dibujarMapa, leerColores } from './pintura'
 import { resumir, T } from './textos'
 
 const ANCHO = 1080
@@ -20,7 +19,7 @@ export async function crearImagen(marcas: Marcas): Promise<Blob> {
   const [geografia] = await Promise.all([cargarGeografia('mapa'), document.fonts.load(letra(40, 400)), document.fonts.load(letra(40, 800))])
   const colores = leerColores()
   const cifras = calcularCifras(marcas)
-  const { titulo, detalle } = resumir(cifras) ?? { titulo: T.titulo(0, 0), detalle: '' }
+  const { numero, resto, detalle } = resumir(cifras) ?? { numero: 0, resto: T.sinPaises, detalle: '' }
   const lienzo = document.createElement('canvas')
   lienzo.width = ANCHO
   lienzo.height = ALTO
@@ -55,11 +54,10 @@ export async function crearImagen(marcas: Marcas): Promise<Blob> {
   }
   ctx.restore()
   escribir('Mapacheck', MARGEN + 100, 108, 40, 800, '#fff')
-  const [, numero, resto] = /^(\d+)\s(.*)$/s.exec(titulo) ?? [null, '', titulo]
-  escribir(numero!, MARGEN, 316, 200, 800, colores.relleno.visitado)
-  const despues = MARGEN + ctx.measureText(numero!).width + 32
-  escribir(resto!, despues, 262, 60, 800, '#fff')
-  escribir(detalle, despues, 314, 32, 400, '#c9d3e6')
+  escribir(String(numero), MARGEN, 316, 200, 800, colores.relleno.visitado)
+  const despues = MARGEN + ctx.measureText(String(numero)).width + 32
+  escribir(resto, despues, 262, 60, 800, '#fff')
+  escribir(detalle, despues, 314, 32, 400, colores.sobreTinta)
 
   // El mapa
   caja(0, TAPA, ANCHO, 566, 0, colores.mar)

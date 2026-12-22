@@ -7,6 +7,7 @@
   --costa: #a9bdd6;
   --tinta: #14213d;
   --suave: #52617f;
+  --sobre-tinta: #c9d3e6;
   --raya: #dce5f1;
   --visitado: #ff5a4f;
   --vivido: #b3261e;
@@ -93,10 +94,8 @@ h1 span:only-child { display: block; font-size: 2rem; font-weight: 800; line-hei
 .detalle { margin-top: 0.25rem; color: var(--suave); }
 .estados-panel { display: grid; grid-template-columns: repeat(3, 1fr); margin: 1.125rem 0 0.75rem; padding: 0.875rem 0; border-block: 1.5px solid var(--raya); }
 .estados-panel li { font-size: 0.875rem; color: var(--suave); }
-.estados-panel b { display: flex; align-items: center; gap: 0.375rem; color: var(--tinta); font-size: 1.375rem; font-weight: 700; line-height: 1.3; }
-.estados-panel b::before { content: ''; width: 0.75rem; height: 0.75rem; border-radius: 50%; background: var(--visitado); }
-.estados-panel .cuenta-vivido::before { background: var(--vivido); }
-.estados-panel .cuenta-quiero::before { background: var(--quiero); }
+.estados-panel div { display: flex; align-items: center; gap: 0.375rem; }
+.estados-panel b { color: var(--tinta); font-size: 1.375rem; font-weight: 700; line-height: 1.3; }
 .barras li { display: grid; grid-template-columns: 1fr auto; gap: 0.25rem; padding: 0.375rem 0; font-size: 0.9375rem; }
 .cuenta { color: var(--suave); }
 .barra { grid-column: 1 / -1; height: 0.375rem; border-radius: 1rem; background: var(--raya); overflow: hidden; }
@@ -109,13 +108,13 @@ h1 span:only-child { display: block; font-size: 2rem; font-weight: 800; line-hei
 main { max-width: 76rem; margin: 0 auto; padding: 1rem 1.75rem 0; }
 .pasaporte { display: grid; grid-template-columns: auto 1fr auto; align-items: center; gap: 2rem; padding: 2rem; border-radius: 1.75rem; background: var(--tinta); color: #fff; }
 .pasaporte .mapache { width: 5.5rem; height: 5.5rem; }
-.pasaporte p { color: #c9d3e6; }
+.pasaporte p { color: var(--sobre-tinta); }
 h2 { font-size: 1.75rem; font-weight: 800; line-height: 1.2; letter-spacing: -0.025em; }
 .sellos { display: flex; flex-wrap: wrap; gap: 0.625rem; margin-top: 1rem; }
 .sellos li { padding: 0.25rem 0.75rem; border: 2px dashed var(--visitado); border-radius: 0.625rem; color: var(--quiero); font-size: 0.9375rem; font-weight: 650; transform: rotate(-2deg); }
 .sellos li:nth-child(3n + 2) { border-style: solid; border-radius: 2rem; transform: rotate(1.5deg); }
 .sellos li:nth-child(3n) { border-style: double; border-width: 4px; transform: rotate(2deg); }
-.sellos .mas { border: 0; color: #c9d3e6; font-weight: 400; transform: none; }
+.sellos .mas { border: 0; color: var(--sobre-tinta); font-weight: 400; transform: none; }
 .pasaporte .boton { background: var(--visitado); border-color: var(--visitado); color: var(--tinta); }
 
 /* Listado */
@@ -130,6 +129,7 @@ button.tarjeta:hover { border-color: var(--tinta); }
 .tarjeta span { flex: 1; min-width: 0; }
 .tarjeta b { display: block; font-weight: 650; line-height: 1.3; overflow-wrap: break-word; }
 .tarjeta small { font-size: 0.875rem; color: var(--suave); overflow-wrap: anywhere; }
+/* El punto de color de cada estado. */
 .luz { flex: none; width: 0.75rem; height: 0.75rem; border-radius: 50%; background: var(--visitado); }
 .luz.vivido { background: var(--vivido); }
 .luz.quiero { background: var(--quiero); }
@@ -158,9 +158,7 @@ dialog h2 .bandera { width: 3rem; height: 2.25rem; border-radius: 0.375rem; }
 .estado input { position: absolute; inset: 0; margin: 0; opacity: 0; cursor: pointer; }
 .estado:has(:checked) { border-color: var(--tinta); font-weight: 650; }
 .estado:has(:focus-visible) { outline: 3px solid var(--tinta); outline-offset: 2px; }
-.muestra { width: 1.75rem; height: 1.75rem; border-radius: 50%; background: var(--visitado); }
-.muestra.vivido { background: var(--vivido); }
-.muestra.quiero { background: var(--quiero); }
+.estado .luz { width: 1.75rem; height: 1.75rem; }
 .anos { display: flex; flex-wrap: wrap; gap: 0.5rem; }
 .ano { display: inline-flex; align-items: center; gap: 0.5rem; min-height: 2.75rem; padding: 0 0.875rem; border: 0; border-radius: 0.875rem; background: var(--mar); font-variant-numeric: tabular-nums; }
 .anos select { min-height: 2.75rem; padding: 0 0.75rem; border: 2px solid var(--raya); border-radius: 0.875rem; background: var(--fondo); }

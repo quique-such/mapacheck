@@ -1,6 +1,6 @@
 import { puestos } from '../src/comun/cifras'
 import { esClave } from '../src/comun/clave'
-import { type Entrada, type Leido, SIN_CLAVE, SIN_CUENTA } from '../src/comun/contrato'
+import { type Eleccion, type Entrada, type Leido, type Mirado, SIN_CLAVE, SIN_CUENTA } from '../src/comun/contrato'
 import { juntarMapas, unirCambios, validarMarcas } from '../src/comun/marcas'
 import type { Marcas } from '../src/comun/tipos'
 import * as base from './base'
@@ -8,6 +8,8 @@ import { cookie, huella, leerClave, nuevaClave } from './clave'
 import { cuentaRecienEntrada, irAGoogle, olvidarCuenta, volverDeGoogle } from './google'
 
 const MAX_BYTES = 100 * 1024
+/** Peticiones que añaden filas a la base de datos: tienen un límite más bajo. */
+const CREAN = ['POST /api/mapas', 'POST /api/cuenta']
 
 class Fallo extends Error {
   constructor(readonly estado: number, mensaje: string) {
@@ -80,10 +82,7 @@ async function limitar(limite: RateLimit, peticion: Request): Promise<void> {
 async function unirConCuenta(peticion: Request, url: URL, env: Env, ahora: number): Promise<Response> {
   const cuenta = await cuentaRecienEntrada(peticion, url, env)
   if (!cuenta) throw new Fallo(401, SIN_CUENTA)
-  const { que } = await leerCuerpo(peticion)
-
-  const entrar = (resultado: 'unido' | 'abierto', mapa: base.Mapa, clave: string) =>
-    responder({ resultado, ...resumen(mapa) } satisfies Entrada, 200, cookie(url, clave), olvidarCuenta(url))
+  const { que } = (await leerCuerpo(peticion)) as { que?: Eleccion }
 
   const clave = leerClave(peticion, url)
   const [mio, previo] = await Promise.all([
@@ -93,17 +92,23 @@ async function unirConCuenta(peticion: Request, url: URL, env: Env, ahora: numbe
   const nueva = nuevaClave()
   const idNueva = await huella(nueva)
   // La primera vez, el mapa de la cuenta es el de aquí, o uno vacío si aquí no hay.
-  const suyo = previo ?? (await base.asegurarMapa(env.BD, cuenta, mio?.id ?? idNueva, ahora))
+  let suyo = previo ?? (await base.asegurarMapa(env.BD, cuenta, mio?.id ?? idNueva, ahora))
 
-  if (clave && suyo.id === mio?.id) return entrar(previo ? 'abierto' : 'unido', suyo, clave)
-  if (suyo.id === idNueva) return entrar('abierto', suyo, nueva)
-  if (clave && mio && puestos(mio.marcas).length > 0 && que !== 'usar' && que !== 'juntar')
-    return responder({ resultado: 'elegir', anterior: clave, ...resumen(suyo) } satisfies Entrada)
+  if (clave && mio && mio.id !== suyo.id && puestos(mio.marcas).length > 0) {
+    if (!que && puestos(suyo.marcas).length > 0)
+      return responder({ resultado: 'elegir', anterior: clave, ...resumen(suyo) } satisfies Entrada)
+    if (que !== 'usar') {
+      const juntado = await base.cambiar(env.BD, suyo.id, ahora, (suyas) => juntarMapas(suyas, mio.marcas, ahora))
+      if (!juntado) throw noExiste()
+      suyo = juntado
+    }
+  }
 
-  const juntado = que === 'juntar' && mio ? await base.cambiar(env.BD, suyo.id, ahora, (suyas) => juntarMapas(suyas, mio.marcas, ahora)) : suyo
-  if (!juntado) throw noExiste()
-  await base.darAcceso(env.BD, idNueva, suyo.id, ahora)
-  return entrar('abierto', juntado, nueva)
+  // Una clave nueva y solo de este dispositivo: la anterior puede estar en un enlace que se haya compartido.
+  const claveDeAqui = suyo.id === idNueva ? nuevaClave() : nueva
+  await base.darAcceso(env.BD, await huella(claveDeAqui), suyo.id, cuenta, ahora)
+  const resultado = !previo && suyo.id === mio?.id ? 'unido' : 'abierto'
+  return responder({ resultado, ...resumen(suyo), conCuenta: true } satisfies Entrada, 200, cookie(url, claveDeAqui), olvidarCuenta(url))
 }
 
 async function atender(peticion: Request, env: Env): Promise<Response> {
@@ -112,7 +117,7 @@ async function atender(peticion: Request, env: Env): Promise<Response> {
   const ahora = Date.now()
 
   if (peticion.method !== 'GET' && peticion.headers.get('Origin') !== url.origin) throw new Fallo(403, 'otro-origen')
-  await limitar(ruta === 'POST /api/mapas' ? env.LIMITE_CREAR : env.LIMITE_API, peticion)
+  await limitar(CREAN.includes(ruta) ? env.LIMITE_CREAR : env.LIMITE_API, peticion)
 
   if (ruta === 'POST /api/mapas') {
     const marcas = exigirMarcas((await leerCuerpo(peticion)).marcas, ahora)
@@ -126,12 +131,21 @@ async function atender(peticion: Request, env: Env): Promise<Response> {
     const { clave, juntar, mirar } = await leerCuerpo(peticion)
     if (!esClave(clave)) throw noExiste()
     const id = await huella(clave)
-    const otras = juntar === undefined || mirar === true ? null : exigirMarcas(juntar, ahora)
+    const aqui = leerClave(peticion, url)
+    if (mirar === true) {
+      const [mapa, mio] = await Promise.all([base.buscar(env.BD, id), aqui ? huella(aqui).then((h) => base.buscar(env.BD, h)) : null])
+      if (!mapa) throw noExiste()
+      return responder({ ...resumen(mapa), esElDeAqui: mapa.id === mio?.id } satisfies Mirado)
+    }
+    const otras = juntar === undefined ? null : exigirMarcas(juntar, ahora)
     const mapa = otras
       ? await base.cambiar(env.BD, id, ahora, (actuales) => juntarMapas(actuales, otras, ahora))
       : await base.buscar(env.BD, id)
     if (!mapa) throw noExiste()
-    return responder(resumen(mapa), 200, ...(mirar === true ? [] : [cookie(url, clave)]))
+    // Cada dispositivo tiene su clave: la del enlace puede ser la de alguien que entró con su cuenta.
+    const nueva = nuevaClave()
+    await base.darAcceso(env.BD, await huella(nueva), mapa.id, null, ahora)
+    return responder({ ...resumen(mapa), conCuenta: false } satisfies Leido, 200, cookie(url, nueva))
   }
 
   if (ruta === 'GET /api/google/entrar') return irAGoogle(url, env)

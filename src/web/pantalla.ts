@@ -4,9 +4,9 @@ import { h } from './dom'
 import { cargarGeografia } from './geografia'
 import { crearGlobo } from './globo'
 import { pintarListado } from './listado'
-import { crearMapa, type Vista } from './mapa'
 import { mapache } from './mapache'
 import { crearPanel } from './panel'
+import type { Vista } from './pintura'
 import { crearPasaporte } from './pasaporte'
 import { T } from './textos'
 import { crearTiempo } from './tiempo'
@@ -40,7 +40,7 @@ export function crearPantalla({ cabecera, buscador, pieDePanel, compartir, pie, 
   const lienzo = h('div', { class: 'lienzo' })
   const panel = crearPanel(alTocar ? { titulo: T.vacio, detalle: T.vacioDetalle } : { titulo: T.vacioAjeno, detalle: '' }, pieDePanel ?? null)
   const pasaporte = crearPasaporte(compartir ?? null)
-  const listado = h('section', { class: 'listado', 'aria-label': T.lista })
+  const listado = h('section', { class: 'listado', 'aria-label': alTocar ? T.lista : T.listaAjena })
   const zonaTiempo = h('div', { class: 'tiempo' })
   const tiempo = crearTiempo(zonaTiempo, (nuevo) => {
     ano = nuevo
@@ -98,7 +98,7 @@ export function crearPantalla({ cabecera, buscador, pieDePanel, compartir, pie, 
         }
         return nombre === 'globo'
           ? crearGlobo(await cargarGeografia('mapa-ligero'), opciones)
-          : crearMapa(await cargarGeografia('mapa'), opciones)
+          : (await import('./mapa')).crearMapa(await cargarGeografia('mapa'), opciones)
       })()
     } catch {
       if (nombre !== cual()) return

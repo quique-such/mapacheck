@@ -1,17 +1,15 @@
 import { type Cifras, contarEstados } from '../comun/cifras'
-import type { Estado, Marcas } from '../comun/tipos'
+import { ORDEN } from '../comun/paises'
+import { ESTADOS, type Marcas } from '../comun/tipos'
 import { h } from './dom'
-import { ORDEN } from './listado'
 import { resumir, T } from './textos'
-
-const ESTADOS: Estado[] = ['visitado', 'vivido', 'quiero']
 
 /** Las estadísticas, siempre a la vista al lado del globo. */
 export function crearPanel(enBlanco: { titulo: string; detalle: string }, pie: HTMLElement | null) {
   const titulo = h('h1')
   const detalle = h('p', { class: 'detalle' })
-  const cuentas = ESTADOS.map((estado) => h('b', { class: `cuenta-${estado}` }))
-  const estados = h('ul', { class: 'estados-panel' }, ...ESTADOS.map((e, i) => h('li', {}, cuentas[i]!, T.estados[e])))
+  const cuentas = ESTADOS.map(() => h('b'))
+  const estados = h('ul', { class: 'estados-panel' }, ...ESTADOS.map((e, i) => h('li', {}, h('div', {}, h('i', { class: `luz ${e}`, 'aria-hidden': 'true' }), cuentas[i]!), T.estados[e])))
   const barras = ORDEN.map((continente) => {
     const cuenta = h('span', { class: 'cuenta' })
     const lleno = h('i')
@@ -22,11 +20,10 @@ export function crearPanel(enBlanco: { titulo: string; detalle: string }, pie: H
   return {
     nodo,
     pintar(visibles: Marcas, cifras: Cifras) {
-      const textos = resumir(cifras) ?? enBlanco
-      // «12 países en…»: la cifra va grande y el resto, debajo.
-      const [, numero, resto] = /^(\d+)\s(.*)$/s.exec(textos.titulo) ?? [null, null, textos.titulo]
-      titulo.replaceChildren(...(numero ? [h('b', {}, numero), ' '] : []), h('span', {}, resto!))
-      detalle.textContent = textos.detalle
+      const resumen = resumir(cifras)
+      if (resumen) titulo.replaceChildren(h('b', {}, String(resumen.numero)), ' ', h('span', {}, resumen.resto))
+      else titulo.replaceChildren(h('span', {}, enBlanco.titulo))
+      detalle.textContent = (resumen ?? enBlanco).detalle
       const porEstado = contarEstados(visibles)
       ESTADOS.forEach((e, i) => (cuentas[i]!.textContent = String(porEstado[e])))
       for (const { continente, cuenta, lleno } of barras) {

@@ -1,5 +1,6 @@
 export type Continente = 'europa' | 'asia' | 'africa' | 'norteamerica' | 'sudamerica' | 'oceania' | 'antartida'
-export type Estado = 'visitado' | 'vivido' | 'quiero'
+export const ESTADOS = ['visitado', 'vivido', 'quiero'] as const
+export type Estado = (typeof ESTADOS)[number]
 
 export interface Marca {
   /** «quitado» se conserva para que otro dispositivo no resucite el país. */

@@ -39,7 +39,7 @@ export async function verMapa(page: Page) {
 }
 
 export const guardado = (page: Page) => expect(page.getByText('Guardado', { exact: true })).toBeVisible()
-export const lista = (page: Page) => page.getByRole('region', { name: 'Mis países' })
+export const lista = (page: Page) => page.getByRole('region', { name: /^(Mis países|Países)$/ })
 export const pais = (page: Page, codigo: string) => page.locator(`[data-codigo="${codigo}"]`).first()
 export const titulo = (page: Page) => page.getByRole('heading', { level: 1 })
 export const fila = (page: Page, nombre: string) => lista(page).getByRole('button', { name: new RegExp(nombre) })

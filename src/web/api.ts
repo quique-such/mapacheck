@@ -1,4 +1,4 @@
-import type { Eleccion, Entrada, Leido } from '../comun/contrato'
+import type { Eleccion, Entrada, Leido, Mirado } from '../comun/contrato'
 import type { Marcas } from '../comun/tipos'
 
 /** La red o el servidor no responden como deben: se puede reintentar. */
@@ -22,7 +22,7 @@ export interface Api {
   clave(): Promise<string>
   abrir(clave: string, juntar?: Marcas): Promise<Leido>
   /** Comprueba que la clave vale, sin cambiar de mapa. */
-  mirar(clave: string): Promise<Leido>
+  mirar(clave: string): Promise<Mirado>
   /** Une este mapa a la cuenta de Google con la que se acaba de entrar, o abre el de la cuenta. */
   entrarConCuenta(que?: Eleccion): Promise<Entrada>
   salir(): Promise<void>

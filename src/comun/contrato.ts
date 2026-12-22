@@ -5,9 +5,12 @@ import type { Marcas } from './tipos'
 export interface Leido {
   marcas: Marcas
   publico: string | null
-  /** El mapa está unido a una cuenta de Google. */
+  /** En este dispositivo se ha entrado con Google. */
   conCuenta: boolean
 }
+
+/** Lo que hay detrás de un enlace privado, antes de abrirlo. */
+export type Mirado = Leido & { /** Es el mismo mapa que ya hay en este dispositivo. */ esElDeAqui: boolean }
 
 /** Qué hacer cuando la cuenta y este dispositivo tienen mapas distintos. */
 export type Eleccion = 'usar' | 'juntar'

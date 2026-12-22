@@ -22,6 +22,8 @@ const OTROS: Record<Continente, string> = {
 }
 
 export const CONTINENTES = Object.keys(OTROS) as Continente[]
+/** Los continentes que cuentan. */
+export const ORDEN = CONTINENTES.filter((c) => c !== 'antartida')
 
 const lista = (grupos: Partial<Record<Continente, string>>, cuenta: boolean): Pais[] =>
   Object.entries(grupos).flatMap(([continente, codigos]) =>
