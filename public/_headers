@@ -3,5 +3,5 @@
   Referrer-Policy: no-referrer
   X-Content-Type-Options: nosniff
 
-/assets/*
+/archivos/*
   Cache-Control: public, max-age=31536000, immutable

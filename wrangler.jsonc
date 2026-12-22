@@ -4,7 +4,10 @@
   "main": "worker/index.ts",
   "compatibility_date": "2026-12-01",
   "assets": {
-    "not_found_handling": "single-page-application",
+    "binding": "ARCHIVOS",
+    // Lo que no existe lo contesta el Worker. Con «single-page-application» un archivo que falta devolvería
+    // la página, y el navegador la guardaría como si fuera ese archivo.
+    "not_found_handling": "none",
     "run_worker_first": ["/api/*"]
   },
   "d1_databases": [

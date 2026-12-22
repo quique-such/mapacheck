@@ -10,5 +10,5 @@ export default defineConfig(({ command }) => ({
   plugins: [cloudflare()],
   define: { __CON_GOOGLE__: JSON.stringify(conGoogle(command === 'serve')) },
   // Las banderas van en archivos sueltos: así solo se descargan las que se ven.
-  build: { assetsInlineLimit: 0 },
+  build: { assetsInlineLimit: 0, assetsDir: 'archivos' },
 }))

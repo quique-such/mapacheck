@@ -198,8 +198,17 @@ async function atender(peticion: Request, env: Env): Promise<Response> {
   }
 }
 
+/** Lo que no es ni un archivo ni la API: el enlace para enseñar es la misma página; lo demás no existe. */
+function atenderPagina(peticion: Request, url: URL, env: Env): Response | Promise<Response> {
+  if (peticion.method === 'GET' && url.pathname.startsWith('/v/')) return env.ARCHIVOS.fetch(new Request(new URL('/', url), peticion))
+  if (peticion.headers.get('Sec-Fetch-Mode') === 'navigate') return Response.redirect(new URL('/', url).href, 302)
+  return new Response('No existe', { status: 404, headers: { 'Cache-Control': 'no-store' } })
+}
+
 export default {
   async fetch(peticion, env): Promise<Response> {
+    const url = new URL(peticion.url)
+    if (!url.pathname.startsWith('/api/')) return atenderPagina(peticion, url, env)
     try {
       return await atender(peticion, env)
     } catch (error) {
