@@ -1,34 +1,37 @@
 import { estadoVisible } from '../comun/cifras'
 import { PRIMER_ANO } from '../comun/marcas'
 import { nombre, PAIS } from '../comun/paises'
-import { type Estado, ESTADOS } from '../comun/tipos'
+import { type Estado, ESTADOS, type Estancia } from '../comun/tipos'
 import type { Almacen } from './almacen'
 import { bandera } from './banderas'
 import { h } from './dom'
-import { T } from './textos'
+import { contarEstancia, T } from './textos'
 import { boton, botones } from './ventana'
 
 /** La ficha de un país: su estado y sus años. Todo se guarda al momento. */
 export function crearFicha(almacen: Almacen): (codigo: string) => void {
   let codigo = ''
-  /** Los años que tenía antes de pasar por «quiero ir», por si se vuelve atrás. */
+  /** Los años y la estancia que tenía antes de cambiar de estado, por si se vuelve atrás. */
   let recordados: number[] = []
+  let recordada: Estancia | undefined
   /** Los años que se están enseñando, para no rehacerlos si no cambian. */
   let pintados = ''
 
   const estado = () => estadoVisible(almacen.marcas[codigo])
+  const estancia = () => almacen.marcas[codigo]?.estancia
   const anosPuestos = () => (estado() ? almacen.marcas[codigo]!.anos : [])
 
   function elegir(nuevo: Estado) {
     const actuales = anosPuestos()
     if (actuales.length > 0) recordados = actuales
-    almacen.marcar(codigo, nuevo, actuales.length > 0 ? actuales : recordados)
+    recordada = estancia() ?? recordada
+    almacen.marcar(codigo, nuevo, actuales.length > 0 ? actuales : recordados, recordada)
   }
 
   /** Parte siempre de los años de ahora: pueden haber llegado otros con la ficha abierta. */
   function cambiarAnos(cambio: (actuales: number[]) => number[]) {
     recordados = []
-    almacen.marcar(codigo, estado() ?? 'visitado', cambio(anosPuestos()).sort((a, b) => a - b))
+    almacen.marcar(codigo, estado() ?? 'visitado', cambio(anosPuestos()).sort((a, b) => a - b), estancia())
   }
 
   const cabecera = h('h2', { id: 'ficha-titulo' })
@@ -49,6 +52,40 @@ export function crearFicha(almacen: Almacen): (codigo: string) => void {
     ),
   )
   const anos = h('div', { class: 'anos' })
+  const rotuloAnos = h('h3')
+
+  // «He vivido»: desde cuándo y hasta cuándo.
+  const desde = h('select', { onChange: () => cambiarEstancia() })
+  const hasta = h('select', { onChange: () => cambiarEstancia() })
+  const vivido = h(
+    'fieldset',
+    { class: 'estancia' },
+    h('legend', {}, T.cuantoViviste),
+    h('label', {}, T.desde, desde),
+    h('label', {}, T.hasta, hasta),
+    h('p', { class: 'nota', role: 'status' }),
+  )
+  function cambiarEstancia() {
+    const nueva: Estancia = {
+      desde: desde.value === '' ? null : desde.value === 'siempre' ? 'siempre' : Number(desde.value),
+      hasta: hasta.value === '' ? null : Number(hasta.value),
+    }
+    if (typeof nueva.desde === 'number' && nueva.hasta !== null && nueva.hasta < nueva.desde) nueva.hasta = null
+    recordada = nueva
+    almacen.marcar(codigo, 'vivido', anosPuestos(), nueva)
+  }
+  const opcion = (valor: string | number, texto: string) => h('option', { value: valor }, texto)
+  function pintarEstancia() {
+    const actual = estancia() ?? { desde: null, hasta: null }
+    const hoy = new Date().getFullYear()
+    const lista = (primero: number) => Array.from({ length: hoy - primero + 1 }, (_, i) => opcion(hoy - i, String(hoy - i)))
+    desde.replaceChildren(opcion('', T.desdeSinDecir), opcion('siempre', T.desdeSiempre), ...lista(PRIMER_ANO))
+    hasta.replaceChildren(opcion('', T.hastaHoy), ...lista(typeof actual.desde === 'number' ? actual.desde : PRIMER_ANO))
+    desde.value = String(actual.desde ?? '')
+    hasta.value = String(actual.hasta ?? '')
+    const texto = contarEstancia(actual, hoy)
+    vivido.querySelector('.nota')!.textContent = texto ? `${T.estados.vivido} ${texto}.` : ''
+  }
   const quitar = boton(
     T.quitar,
     () => {
@@ -64,7 +101,7 @@ export function crearFicha(almacen: Almacen): (codigo: string) => void {
       // Tocar fuera de la ficha la cierra.
       onClick: (e: MouseEvent) => e.target === dialogo && dialogo.close(),
     },
-    h('div', { class: 'ficha-dentro' }, cabecera, estados, anos, botones(quitar, boton(T.listo, () => dialogo.close()))),
+    h('div', { class: 'ficha-dentro' }, cabecera, estados, vivido, h('div', { class: 'grupo-anos' }, rotuloAnos, anos), botones(quitar, boton(T.listo, () => dialogo.close()))),
   )
   document.body.append(dialogo)
 
@@ -99,7 +136,10 @@ export function crearFicha(almacen: Almacen): (codigo: string) => void {
     const actual = estado()
     opciones.forEach((campo, i) => (campo.checked = ESTADOS[i] === actual))
     quitar.hidden = !actual
-    anos.hidden = actual === 'quiero'
+    vivido.hidden = actual !== 'vivido'
+    anos.hidden = rotuloAnos.hidden = actual === 'quiero'
+    rotuloAnos.textContent = actual === 'vivido' ? T.anosOtros : T.anosViajes
+    if (actual === 'vivido') pintarEstancia()
     const puestos = anosPuestos()
     if (pintados === `${codigo} ${puestos}`) return
     pintados = `${codigo} ${puestos}`
@@ -134,6 +174,7 @@ export function crearFicha(almacen: Almacen): (codigo: string) => void {
     if (!PAIS.has(nuevo) || almacen.conexion === 'borrado') return
     codigo = nuevo
     recordados = []
+    recordada = undefined
     cabecera.replaceChildren(bandera(codigo), nombre(codigo))
     leyenda.textContent = nombre(codigo)
     pintar()

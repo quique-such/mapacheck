@@ -1,10 +1,10 @@
 import { calcularCifras, viajes } from '../comun/cifras'
-import { nombre, ORDEN } from '../comun/paises'
+import { ORDEN } from '../comun/paises'
 import type { Marcas } from '../comun/tipos'
 import { cargarGeografia } from './geografia'
 import { TRAZOS } from './mapache'
 import { dibujarMapa, leerColores } from './pintura'
-import { resumir, T } from './textos'
+import { resumir, sello, T } from './textos'
 
 const ANCHO = 1080
 const ALTO = 1350
@@ -48,9 +48,12 @@ export async function crearImagen(marcas: Marcas): Promise<Blob> {
   ctx.save()
   ctx.translate(MARGEN - 6, 48)
   ctx.scale(1.35, 1.35)
-  for (const { d, color } of TRAZOS) {
-    ctx.fillStyle = color
-    ctx.fill(new Path2D(d))
+  ctx.lineCap = ctx.lineJoin = 'round'
+  for (const { d, color, grosor } of TRAZOS) {
+    ctx.fillStyle = ctx.strokeStyle = color
+    ctx.lineWidth = grosor ?? 0
+    if (grosor) ctx.stroke(new Path2D(d))
+    else ctx.fill(new Path2D(d))
   }
   ctx.restore()
   escribir('Mapacheck', MARGEN + 100, 108, 40, 800, '#fff')
@@ -83,8 +86,8 @@ export async function crearImagen(marcas: Marcas): Promise<Blob> {
   // Los sellos que quepan en dos filas
   let [x, y] = [MARGEN, 1232]
   ctx.font = letra(24, 700)
-  for (const { codigo, ano } of viajes(marcas)) {
-    const texto = `${nombre(codigo)} ${ano}`
+  for (const viaje of viajes(marcas)) {
+    const texto = sello(viaje)
     const ancho = ctx.measureText(texto).width + 36
     if (x + ancho > ANCHO - MARGEN) [x, y] = [MARGEN, y + 58]
     if (y > 1290) break

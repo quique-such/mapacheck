@@ -3,7 +3,7 @@ import { nombre, ORDEN, PAIS } from '../comun/paises'
 import type { Marcas } from '../comun/tipos'
 import { bandera } from './banderas'
 import { h } from './dom'
-import { T } from './textos'
+import { contarEstancia, T } from './textos'
 
 /** Con `alTocar` a null el listado es solo para mirar. */
 export function pintarListado(donde: HTMLElement, marcas: Marcas, alTocar: ((codigo: string) => void) | null) {
@@ -11,13 +11,15 @@ export function pintarListado(donde: HTMLElement, marcas: Marcas, alTocar: ((cod
   const codigos = puestos(marcas).sort((a, b) => nombre(a).localeCompare(nombre(b), 'es'))
 
   const tarjeta = (codigo: string) => {
-    const { anos } = marcas[codigo]!
+    const { anos, estancia } = marcas[codigo]!
+    const vivido = contarEstancia(estancia, new Date().getFullYear())
     const estado = estadoVisible(marcas[codigo])!
     // Con años, «he estado» se sobreentiende.
-    const textos = [anos.length > 0 && estado === 'visitado' ? null : T.estados[estado], anos.join(', ')].filter(Boolean)
+    const principal = vivido ? `${T.estados.vivido} ${vivido}` : anos.length > 0 && estado === 'visitado' ? null : T.estados[estado]
+    const textos = [principal, anos.join(', ')].filter(Boolean)
     const dentro = [
       bandera(codigo),
-      h('span', {}, h('b', {}, nombre(codigo)), h('small', {}, textos.join(', '))),
+      h('span', {}, h('b', {}, nombre(codigo)), h('small', {}, textos.join(vivido ? '. Viajes: ' : ', '))),
       h('i', { class: `luz ${estado}`, 'aria-hidden': 'true' }),
     ]
     const datos = { class: 'tarjeta', 'data-fila': codigo }

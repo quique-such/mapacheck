@@ -189,3 +189,10 @@ Ajustes que pidió después:
 - **Fronteras en disputa** con el mismo color y grosor que las demás; solo cambia que son discontinuas.
 - **Al pasar el ratón** sale el nombre del país con su bandera. En continentes, el nombre y cuántos países llevas.
 - **La vista de continentes no enseña países:** cada continente tiene su color, vivo si se ha pisado y pálido si no. Rusia se pinta partida por los Urales, aunque cuenta en Europa.
+
+Segunda tanda de ajustes que pidió:
+
+- **«He vivido» lleva desde y hasta,** no años sueltos: «toda la vida», «2019–2022, 3 años» o «desde 2020». Aparte se pueden poner los viajes hechos a ese país. Es una sola estancia por país.
+- **Al reproducir, un vehículo va de un país al siguiente:** coche por tierra (hasta 2.500 km), barco si hay más de 50 km de mar seguidos (hasta 1.500 km) y avión si está más lejos. El globo lo sigue y el recorrido queda dibujado. Se sale del país de toda la vida, si lo hay. No se sabe el mes de cada viaje, así que dentro de un año se va cada vez al país más cercano. En continentes, o si el sistema pide menos movimiento, no hay vehículo.
+- **Continentes:** los que faltan van en blanco, con el borde a rayas y «Sin pisar». Los pisados, a todo color con ✓ y la cuenta.
+- **El mapache** ya no lleva el ✓ en el antifaz: la cara es simétrica y el ✓ va en una insignia.

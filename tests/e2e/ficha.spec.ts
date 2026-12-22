@@ -48,3 +48,33 @@ test('recorrer los años con el teclado solo guarda el último', async ({ page }
   await page.getByRole('button', { name: 'Listo' }).click()
   await expect(fila(page, 'Italia')).toContainText('2019')
 })
+
+test('donde se ha vivido se dice desde cuándo y hasta cuándo, no los años uno a uno', async ({ page }) => {
+  await page.goto('/')
+  await marcar(page, 'España', 'He vivido')
+  await expect(fila(page, 'España')).toContainText('He vivido')
+  await abrirFicha(page, 'España')
+  await page.getByLabel('Desde').selectOption({ label: 'Toda la vida' })
+  await expect(page.getByRole('dialog')).toContainText('He vivido toda la vida')
+  await page.getByRole('button', { name: 'Listo' }).click()
+  await expect(fila(page, 'España')).toContainText('He vivido toda la vida')
+
+  await marcar(page, 'Italia', 'He vivido')
+  await abrirFicha(page, 'Italia')
+  await page.getByLabel('Desde').selectOption('2019')
+  await page.getByLabel('Hasta').selectOption('2022')
+  await expect(page.getByLabel('Hasta').locator('option[value="2018"]')).toHaveCount(0)
+  await page.getByLabel('Añadir año').selectOption('2015')
+  await page.getByRole('button', { name: 'Listo' }).click()
+  await expect(fila(page, 'Italia')).toContainText('He vivido 2019–2022, 3 años. Viajes: 2015')
+  await expect(page.getByRole('region', { name: 'Tu pasaporte' }).getByRole('listitem')).toHaveText(['Italia 2019–2022', 'Italia 2015'])
+  await page.reload()
+  await expect(fila(page, 'Italia')).toContainText('2019–2022')
+
+  // Pasar por otro estado y volver no lo pierde.
+  await fila(page, 'Italia').click()
+  await page.getByRole('radio', { name: 'He estado' }).check({ force: true })
+  await expect(page.getByLabel('Desde')).toBeHidden()
+  await page.getByRole('radio', { name: 'He vivido' }).check({ force: true })
+  await expect(page.getByLabel('Desde')).toHaveValue('2019')
+})

@@ -1,5 +1,6 @@
-import type { Cifras } from '../comun/cifras'
-import type { Continente, Estado } from '../comun/tipos'
+import type { Cifras, Viaje } from '../comun/cifras'
+import { nombre } from '../comun/paises'
+import type { Continente, Estado, Estancia } from '../comun/tipos'
 import type { Conexion } from './almacen'
 
 const cuantos = (n: number, uno: string, varios: string): string => `${n}\u00a0${n === 1 ? uno : varios}`
@@ -30,6 +31,8 @@ export const T = {
   mapa: 'Mapamundi',
   globo: 'Globo terráqueo con tus países',
   mapaContinentes: 'Los continentes que has pisado',
+  sinPisar: 'Sin pisar',
+  pisado: 'Pisado',
   mapaError: 'No se ha podido cargar el mapa. El listado funciona igual.',
   reintentar: 'Volver a intentar',
   acercar: 'Acercar',
@@ -49,11 +52,19 @@ export const T = {
   tiempo: 'Línea de tiempo',
   tiempoTodo: 'Todo',
   verTodoTiempo: 'Ver todo',
-  reproducir: 'Reproducir año a año',
+  reproducir: 'Reproducir mis viajes',
   pausar: 'Pausar',
   sinAno: (n: number) => `${cuantos(n, 'país', 'países')} sin año`,
 
   estados: { visitado: 'He estado', vivido: 'He vivido', quiero: 'Quiero ir' } satisfies Record<Estado, string>,
+  anosViajes: '¿Qué años fuiste?',
+  anosOtros: 'Otros viajes que hiciste allí',
+  cuantoViviste: '¿Cuánto has vivido allí?',
+  desde: 'Desde',
+  hasta: 'Hasta',
+  desdeSinDecir: 'Elige…',
+  desdeSiempre: 'Toda la vida',
+  hastaHoy: 'Hoy',
   anadirAno: 'Añadir año',
   anadirAnoVacio: 'Añadir año…',
   quitarAno: (ano: number) => `Quitar ${ano}`,
@@ -157,4 +168,21 @@ export function resumir({ paises, continentes, porcentaje, otros }: Cifras): Res
       detalle: otros > 0 ? `${T.porcentaje(porcentaje)} ${T.otros(otros)}` : T.porcentaje(porcentaje),
     }
   return otros > 0 ? { ...partir(T.tituloOtros(otros), otros), detalle: T.otrosDestinosDetalle } : null
+}
+
+/** Cuánto se ha vivido en un sitio: «2019–2022, 3 años». Null si no se ha dicho. */
+export function contarEstancia(estancia: Estancia | undefined, actual: number): string | null {
+  if (!estancia) return null
+  const { desde, hasta } = estancia
+  if (desde === 'siempre') return hasta === null ? 'toda la vida' : `desde siempre hasta ${hasta}`
+  if (desde === null) return hasta === null ? null : `hasta ${hasta}`
+  const anos = (hasta ?? actual) - desde
+  const cuanto = anos === 0 ? 'menos de un año' : cuantos(anos, 'año', 'años')
+  return hasta === null ? `desde ${desde}, ${cuanto}` : hasta === desde ? `${desde}, ${cuanto}` : `${desde}–${hasta}, ${cuanto}`
+}
+
+/** Lo que pone en un sello: «Italia 2019», o «Italia 2020–2022» si se vivió allí. */
+export function sello({ codigo, ano, estancia }: Viaje): string {
+  if (!estancia) return `${nombre(codigo)} ${ano}`
+  return `${nombre(codigo)} ${ano}–${estancia.hasta ?? 'hoy'}`
 }

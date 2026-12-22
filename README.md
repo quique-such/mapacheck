@@ -6,8 +6,8 @@ Marca los países en los que has estado y míralos en un globo que gira o en un 
 
 ## Qué hace
 
-- **Tres estados por país:** he estado, he vivido y quiero ir. Los años son opcionales.
-- **Globo y mapa,** con los continentes que has pisado, y una **línea de tiempo** que los colorea año a año.
+- **Tres estados por país:** he estado, he vivido y quiero ir. Los años son opcionales, y donde has vivido se dice desde cuándo y hasta cuándo.
+- **Globo y mapa,** con los continentes que has pisado, y una **línea de tiempo** que reproduce tus viajes en coche, barco o avión.
 - **Estadísticas** siempre a la vista y tu progreso en cada continente.
 - **Pasaporte** con un sello por viaje, que es también la **imagen para compartir**.
 - **Entrar con Google**, si quieres, para tener tu mapa en cualquier dispositivo. No pide ni el correo ni el nombre.

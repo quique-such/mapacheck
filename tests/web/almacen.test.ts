@@ -303,6 +303,19 @@ test('recoger sin novedades conserva las mismas marcas, para no repintar', async
   expect(a.marcas).toBe(antes)
 })
 
+test('que el servidor devuelva los países en otro orden no cuenta como novedad', async () => {
+  const s = servidorFalso({ JP: m('visitado', [], 5), IT: m('visitado', [2019], 6) })
+  const a = abrirPestana(s, storageFalso())
+  await a.iniciar()
+  const antes = a.marcas
+  s.mapa = { IT: { cambiado: 6, anos: [2019], estado: 'visitado' }, JP: m('visitado', [], 5) }
+  await a.recoger()
+  expect(a.marcas).toBe(antes)
+  s.mapa = { ...s.mapa, IT: m('visitado', [2019, 2020], 7) }
+  await a.recoger()
+  expect(a.marcas.IT?.anos).toEqual([2019, 2020])
+})
+
 test('otra pestaña borra el mapa: esta se vacía y no lo recrea', async () => {
   const s = servidorFalso({ JP: m('visitado', [], 5) })
   const storage = storageFalso()

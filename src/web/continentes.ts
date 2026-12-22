@@ -29,7 +29,7 @@ export async function cargarContinentes() {
   return feature(topo, topo.objects.todo as GeometryCollection<{ continente: Continente }>) as FeatureCollection<Geometry, { continente: Continente }>
 }
 
-/** Solo los continentes, sin fronteras: cada uno con su color, y pálidos los que faltan por pisar. */
+/** Solo los continentes, sin fronteras: cada uno con su color; los que faltan por pisar, en blanco y con el borde a rayas. */
 export function crearContinentes(datos: Awaited<ReturnType<typeof cargarContinentes>>, { alPasar }: OpcionesVista): Vista {
   const proyeccion = proyectar(ANCHO, ALTO)
   const trazo = geoPath(proyeccion).digits(1)
@@ -39,13 +39,14 @@ export function crearContinentes(datos: Awaited<ReturnType<typeof cargarContinen
   })
   const nombres = formas.map(({ continente }) => {
     const [x, y] = proyeccion(NOMBRES[continente])!
-    return s('text', { x, y, class: 'continente-nombre' }, T.continentes[continente])
+    const cuenta = s('tspan', { x, dy: '1.25em', class: 'continente-cuenta' })
+    return { continente, cuenta, nodo: s('text', { x, y, class: 'continente-nombre' }, T.continentes[continente], cuenta) }
   })
   const svg = s(
     'svg',
     { viewBox: `0 0 ${ANCHO} ${ALTO}`, class: 'mapa-continentes', role: 'img', 'aria-label': T.mapaContinentes },
     ...formas.map((f) => f.nodo),
-    ...nombres,
+    ...nombres.map((n) => n.nodo),
   )
   svg.addEventListener('pointermove', (e) => {
     if (e.pointerType !== 'mouse') return
@@ -58,12 +59,19 @@ export function crearContinentes(datos: Awaited<ReturnType<typeof cargarContinen
     nodo: svg,
     pintar(marcas) {
       const { porContinente } = calcularCifras(marcas)
-      for (const { continente, nodo } of formas)
-        nodo.toggleAttribute('data-visitado', continente === 'antartida' ? estuvo(marcas.AQ) : porContinente[continente].visitados > 0)
+      const pisado = (c: Continente) => (c === 'antartida' ? estuvo(marcas.AQ) : porContinente[c].visitados > 0)
+      for (const { continente, nodo } of formas) nodo.toggleAttribute('data-visitado', pisado(continente))
+      for (const { continente, nodo, cuenta } of nombres) {
+        const { visitados, total } = porContinente[continente]
+        nodo.toggleAttribute('data-visitado', pisado(continente))
+        cuenta.textContent = !pisado(continente) ? T.sinPisar : total > 0 ? `✓ ${T.deTantos(visitados, total)}` : `✓ ${T.pisado}`
+      }
     },
     acercar() {},
     alejar() {},
     verTodo() {},
     irA() {},
+    // Aquí no hay países entre los que viajar.
+    ponerTrayecto() {},
   }
 }

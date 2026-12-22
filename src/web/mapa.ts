@@ -5,6 +5,8 @@ import { s } from './dom'
 import { elegirPais, type Geografia, lugares, PEQUENO } from './geografia'
 import { calcularPuntos, type OpcionesVista, proyectar, type Punto, rellenos, type Vista } from './pintura'
 import { T } from './textos'
+import { DIBUJOS, posturaDe, TAMANO_VEHICULO } from './vehiculos'
+import type { Trayecto } from './viaje'
 
 const ANCHO = 960
 const ALTO = 500
@@ -30,6 +32,10 @@ export function crearMapa({ paises, disputas }: Geografia, { alTocar, alAmpliar,
     ]),
   )
   const lineas = trazo(disputas)
+  const rutaFondo = s('path', { class: 'ruta-fondo' })
+  const ruta = s('path', { class: 'ruta' })
+  const vehiculo = s('path', { class: 'vehiculo', hidden: true })
+  let ultimo: Trayecto | null = null
   const capa = s(
     'g',
     {},
@@ -38,6 +44,9 @@ export function crearMapa({ paises, disputas }: Geografia, { alTocar, alAmpliar,
     s('path', { d: lineas, class: 'disputa-fondo' }),
     s('path', { d: lineas, class: 'disputa' }),
     s('g', {}, ...circulos.values()),
+    rutaFondo,
+    ruta,
+    vehiculo,
   )
   const svg = s(
     'svg',
@@ -65,6 +74,8 @@ export function crearMapa({ paises, disputas }: Geografia, { alTocar, alAmpliar,
     }
     svg.classList.toggle('ampliado', ampliacion.k > 1)
     alAmpliar(ampliacion.k <= 1, ampliacion.k >= ZOOM_MAXIMO)
+    // El vehículo mide siempre lo mismo en pantalla.
+    if (ultimo?.vehiculo) vista.ponerTrayecto(ultimo)
   }
 
   const comportamiento = zoom<SVGSVGElement, unknown>()
@@ -120,7 +131,7 @@ export function crearMapa({ paises, disputas }: Geografia, { alTocar, alAmpliar,
     ajustar()
   }).observe(svg)
 
-  return {
+  const vista: Vista = {
     nodo: svg,
     pintar(marcas) {
       const relleno = rellenos(marcas)
@@ -132,5 +143,20 @@ export function crearMapa({ paises, disputas }: Geografia, { alTocar, alAmpliar,
     alejar: () => void seleccion.call(comportamiento.scaleBy, 0.5),
     verTodo: () => void seleccion.call(comportamiento.transform, zoomIdentity),
     irA() {},
+    ponerTrayecto(trayecto) {
+      ultimo = trayecto
+      ruta.setAttribute('d', (trayecto && trazo({ type: 'MultiLineString', coordinates: trayecto.tramos })) ?? '')
+      rutaFondo.setAttribute('d', ruta.getAttribute('d')!)
+      const coche = trayecto?.vehiculo
+      vehiculo.toggleAttribute('hidden', !coche)
+      if (!coche) return
+      const [x, y] = proyeccion(coche.lugar)!
+      const [ax, ay] = proyeccion(coche.anterior)!
+      const { angulo, espejo } = posturaDe(coche.medio, x - ax, y - ay)
+      const tamano = TAMANO_VEHICULO / 24 / (ampliacion.k * escala)
+      vehiculo.setAttribute('d', DIBUJOS[coche.medio])
+      vehiculo.setAttribute('transform', `translate(${x} ${y}) rotate(${(angulo * 180) / Math.PI}) scale(${espejo ? -tamano : tamano} ${tamano}) translate(-12 -12)`)
+    },
   }
+  return vista
 }

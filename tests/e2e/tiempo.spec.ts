@@ -1,4 +1,4 @@
-import { expect, fila, marcar, pais, test, titulo, verMapa } from './ayudas'
+import { abrirFicha, expect, fila, marcar, pais, test, titulo, verMapa } from './ayudas'
 
 
 test('la línea de tiempo enseña los países hasta el año elegido', async ({ page }) => {
@@ -36,20 +36,48 @@ test('quitar el país del primer año no descuadra el mapa y la línea', async (
   await expect(pais(page, 'JP')).toHaveAttribute('data-estado', 'visitado')
 })
 
-test('reproducir va del primer año al actual, y se puede pausar', async ({ page }) => {
-  const actual = new Date().getFullYear()
+test('reproducir enciende los países en orden, se puede pausar y acaba enseñándolo todo', async ({ page }) => {
   await page.goto('/')
-  await marcar(page, 'Italia', 'He estado', [actual - 3])
+  await marcar(page, 'Portugal')
+  for (const [nombre, ano] of [['Italia', 2015], ['Japón', 2018], ['México', 2021], ['Egipto', 2023]] as const) await marcar(page, nombre, 'He estado', [ano])
   const linea = page.getByRole('slider', { name: 'Línea de tiempo' })
-  await page.getByRole('button', { name: 'Reproducir año a año' }).click()
-  await expect(linea).toHaveValue(String(actual - 3))
+  await page.getByRole('button', { name: 'Reproducir mis viajes' }).click()
+  await expect(titulo(page)).toContainText('2 países en 2')
   await page.getByRole('button', { name: 'Pausar' }).click()
   const parado = await linea.inputValue()
   await page.waitForTimeout(900)
   await expect(linea).toHaveValue(parado)
-  await page.getByRole('button', { name: 'Reproducir año a año' }).click()
-  await expect(linea).toHaveValue(String(actual))
-  await expect(page.getByRole('button', { name: 'Reproducir año a año' })).toBeVisible()
+  await page.getByRole('button', { name: 'Reproducir mis viajes' }).click()
+  await expect(titulo(page)).toContainText('5 países')
+  await expect(page.getByRole('button', { name: 'Reproducir mis viajes' })).toBeVisible()
+})
+
+test('en el mapa, un vehículo va de un país a otro según el camino', async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: 'no-preference' })
+  await page.goto('/')
+  await marcar(page, 'España', 'He vivido')
+  await abrirFicha(page, 'España')
+  await page.getByLabel('Desde').selectOption('siempre')
+  await page.getByRole('button', { name: 'Listo' }).click()
+  for (const [nombre, ano] of [['Francia', 2015], ['Reino Unido', 2016], ['Japón', 2018]] as const) await marcar(page, nombre, 'He estado', [ano])
+  await verMapa(page)
+  const vehiculo = page.locator('path.vehiculo')
+  await expect(vehiculo).toBeHidden()
+  await page.getByRole('button', { name: 'Reproducir mis viajes' }).click()
+  const dibujos = new Set<string>()
+  while (dibujos.size < 3) {
+    if (await vehiculo.isVisible()) dibujos.add((await vehiculo.getAttribute('d'))!)
+    if (await page.getByRole('button', { name: 'Reproducir mis viajes' }).isVisible()) break
+    await page.waitForTimeout(60)
+  }
+  // Coche a Francia, barco al Reino Unido y avión a Japón.
+  expect(dibujos.size).toBe(3)
+  await expect(page.getByRole('button', { name: 'Reproducir mis viajes' })).toBeVisible()
+  await expect(vehiculo).toBeHidden()
+  await expect(page.locator('path.ruta')).toHaveAttribute('d', /M.+M.+M/)
+  await page.getByRole('radio', { name: 'Globo' }).check({ force: true })
+  await page.getByRole('button', { name: 'Reproducir mis viajes' }).click()
+  await expect(titulo(page)).toContainText('4 países', { timeout: 12_000 })
 })
 
 test('la vista de continentes enseña solo continentes, cada uno de un color', async ({ page }) => {
@@ -59,10 +87,12 @@ test('la vista de continentes enseña solo continentes, cada uno de un color', a
   const continente = (nombre: string) => page.locator(`path[data-continente="${nombre}"]`)
   await expect(page.locator('path[data-continente]')).toHaveCount(7)
   await expect(page.locator('path.pais')).toHaveCount(0)
-  const colores = await page.locator('path[data-continente]').evaluateAll((ps) => ps.map((p) => getComputedStyle(p).fill))
+  const colores = await page.locator('path[data-continente]').evaluateAll((ps) => ps.map((p) => getComputedStyle(p).stroke))
   expect(new Set(colores).size).toBe(7)
   await expect(continente('asia')).toHaveAttribute('data-visitado', '')
   await expect(continente('norteamerica')).not.toHaveAttribute('data-visitado')
+  await expect(page.locator('.continente-nombre', { hasText: 'Asia' })).toContainText('✓ 1 de 48')
+  await expect(page.locator('.continente-nombre', { hasText: 'América del Norte' })).toContainText('Sin pisar')
   await marcar(page, 'México', 'He estado', [2022])
   await expect(continente('norteamerica')).toHaveAttribute('data-visitado', '')
   await page.getByRole('slider', { name: 'Línea de tiempo' }).fill('2021')

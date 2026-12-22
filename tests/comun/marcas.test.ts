@@ -1,5 +1,5 @@
 import { juntarMapas, unirCambios, validarMarcas } from '../../src/comun/marcas'
-import { m } from '../ayudas'
+import { m, vivido } from '../ayudas'
 
 const HOY = Date.UTC(2026, 11, 22)
 
@@ -66,4 +66,22 @@ test('quita los años que aún no han llegado, sin rechazar lo demás', () => {
 test('descarta campos que no conoce', () => {
   const r = validarMarcas({ IT: { ...m('visitado'), nota: 'hola' } }, HOY)
   expect(r).toEqual({ IT: m('visitado') })
+})
+
+test('la estancia se valida y solo se guarda donde se ha vivido', () => {
+  const bien = { ES: vivido({ desde: 'siempre', hasta: null }), IT: vivido({ desde: 2020, hasta: 2022 }), FR: vivido({ desde: null, hasta: 2015 }) }
+  expect(validarMarcas(bien, HOY)).toEqual(bien)
+  expect(validarMarcas({ IT: { ...m('visitado'), estancia: { desde: 2020, hasta: null } } }, HOY)).toEqual({ IT: m('visitado') })
+  // Años imposibles: se quitan, sin rechazar lo demás.
+  expect(validarMarcas({ IT: vivido({ desde: 2020, hasta: 2015 }) }, HOY)?.IT?.estancia).toEqual({ desde: 2020, hasta: null })
+  expect(validarMarcas({ IT: vivido({ desde: 2040, hasta: 2050 }) }, HOY)?.IT?.estancia).toEqual({ desde: null, hasta: null })
+  for (const mala of [{ desde: 'ayer', hasta: null }, { desde: 1800, hasta: null }, { desde: 2000.5, hasta: null }, 7, { desde: 2000 }])
+    expect(validarMarcas({ IT: { ...m('vivido'), estancia: mala } }, HOY), JSON.stringify(mala)).toBeNull()
+})
+
+test('juntar conserva la estancia', () => {
+  const estancia = { desde: 2020, hasta: 2022 }
+  expect(juntarMapas({ IT: m('visitado', [2019], 3) }, { IT: vivido(estancia, [], 1) }, 10)).toEqual({ IT: vivido(estancia, [2019], 10) })
+  expect(juntarMapas({ IT: vivido(estancia, [], 3) }, { IT: m('visitado', [], 1) }, 10)).toEqual({ IT: vivido(estancia, [], 3) })
+  expect(juntarMapas({ IT: m('vivido', [], 3) }, { IT: vivido(estancia, [], 1) }, 10)).toEqual({ IT: vivido(estancia, [], 10) })
 })

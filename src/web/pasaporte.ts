@@ -3,7 +3,7 @@ import { nombre } from '../comun/paises'
 import type { Marcas } from '../comun/tipos'
 import { h } from './dom'
 import { mapache } from './mapache'
-import { resumir, T } from './textos'
+import { resumir, sello, T } from './textos'
 
 export const MAX_SELLOS = 12
 
@@ -30,7 +30,7 @@ export function crearPasaporte(compartir: HTMLElement | null) {
       else detalle.textContent = resumen?.titulo ?? ''
       const quedan = todos.length - MAX_SELLOS
       sellos.replaceChildren(
-        ...todos.slice(0, MAX_SELLOS).map(({ codigo, ano }) => h('li', {}, `${nombre(codigo)} ${ano}`)),
+        ...todos.slice(0, MAX_SELLOS).map((viaje) => h('li', {}, sello(viaje))),
         ...(quedan > 0 ? [h('li', { class: 'mas' }, T.masSellos(quedan))] : []),
       )
     },

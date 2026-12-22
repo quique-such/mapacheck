@@ -1,6 +1,6 @@
 import { type Eleccion, type Entrada, type Leido, SIN_CLAVE } from '../comun/contrato'
-import { validarMarcas } from '../comun/marcas'
-import type { Estado, Marca, Marcas } from '../comun/tipos'
+import { sonIguales, validarMarcas } from '../comun/marcas'
+import type { Estado, Estancia, Marca, Marcas } from '../comun/tipos'
 import { type Api, ErrorApi, SinConexion } from './api'
 
 export type Conexion = 'guardado' | 'guardando' | 'sin-conexion' | 'borrado'
@@ -10,7 +10,7 @@ export interface Almacen {
   readonly publico: string | null
   readonly conexion: Conexion
   readonly conCuenta: boolean
-  marcar(codigo: string, estado: Estado, anos: number[]): void
+  marcar(codigo: string, estado: Estado, anos: number[], estancia?: Estancia): void
   quitar(codigo: string): void
   suscribir(aviso: () => void): () => void
   /** Al abrir la página. */
@@ -65,8 +65,6 @@ const elegir = (marcas: Marcas, codigos: string[]): Marcas =>
 const noExiste = (error: unknown): boolean => error instanceof ErrorApi && error.status === 404
 const sinClave = (error: unknown): boolean => error instanceof ErrorApi && error.codigo === SIN_CLAVE
 
-const iguales = (a: unknown, b: unknown): boolean => JSON.stringify(a) === JSON.stringify(b)
-
 export function crearAlmacen({ api, storage, ahora, candado = (tarea) => tarea() }: Opciones): Almacen {
   let estado = vacio()
   /** Lo último leído o escrito en el navegador. Si luego no está, es que otra pestaña lo ha borrado. */
@@ -91,7 +89,7 @@ export function crearAlmacen({ api, storage, ahora, candado = (tarea) => tarea()
 
   /** Cambia el estado conservando las marcas si son las mismas, para que la pantalla no se repinte. */
   function poner(nuevo: Guardado) {
-    estado = iguales(nuevo.marcas, estado.marcas) ? { ...nuevo, marcas: estado.marcas } : nuevo
+    estado = sonIguales(nuevo.marcas, estado.marcas) ? { ...nuevo, marcas: estado.marcas } : nuevo
   }
 
   function interpretar(leido: string): Guardado | null {
@@ -304,7 +302,8 @@ export function crearAlmacen({ api, storage, ahora, candado = (tarea) => tarea()
     get conexion() {
       return conexion()
     },
-    marcar: (codigo, nuevo, anos) => anotar(codigo, { estado: nuevo, anos: nuevo === 'quiero' ? [] : anos }),
+    marcar: (codigo, nuevo, anos, estancia) =>
+      anotar(codigo, { estado: nuevo, anos: nuevo === 'quiero' ? [] : anos, ...(nuevo === 'vivido' && estancia && { estancia }) }),
     quitar: (codigo) => anotar(codigo, { estado: 'quitado', anos: [] }),
     suscribir(aviso) {
       avisos.add(aviso)

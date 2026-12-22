@@ -1,4 +1,4 @@
-import { geoCentroid, geoContains, geoDistance, geoGraticule10, geoOrthographic, geoPath } from 'd3-geo'
+import { geoCentroid, geoContains, geoDistance, geoGraticule10, geoOrthographic, type GeoPath, geoPath } from 'd3-geo'
 import type { Feature, Polygon } from 'geojson'
 import { estadoVisible, viajes } from '../comun/cifras'
 import type { Marcas } from '../comun/tipos'
@@ -6,6 +6,8 @@ import { h } from './dom'
 import { cargarGeografia, elegirPais, type Geografia, lugares, PEQUENO } from './geografia'
 import { leerColores, type OpcionesVista, pintarPaises, pintarPunto, rellenos, type Vista } from './pintura'
 import { T } from './textos'
+import { DIBUJOS, posturaDe, TAMANO_VEHICULO } from './vehiculos'
+import type { Trayecto } from './viaje'
 
 const ZOOM_MAXIMO = 60
 /** A partir de aquí se nota que el mapa del globo es ligero, y se usa el detallado. */
@@ -15,6 +17,8 @@ const MARGEN = 14
 const VUELTA = 60
 const VIAJE = 700
 const LATITUD_MAXIMA = 85
+/** Cuánto se acerca la cámara al vehículo en cada fotograma. */
+const SEGUIR = 0.12
 const CASA: [number, number] = [8, 28]
 
 type Giro = [number, number]
@@ -49,7 +53,7 @@ function preparar(geografia: Geografia) {
   return { disputas: geografia.disputas, trozos, sitios }
 }
 
-export function crearGlobo(ligera: Geografia, { alTocar, alAmpliar, alPasar }: OpcionesVista): Vista {
+export function crearGlobo(ligera: Geografia, { alTocar, alAmpliar, alPasar, alAgarrar }: OpcionesVista): Vista {
   const lienzo = h('canvas', { class: 'globo', role: 'img', 'aria-label': T.globo })
   const ctx = lienzo.getContext('2d')!
   const colores = leerColores()
@@ -124,7 +128,7 @@ export function crearGlobo(ligera: Geografia, { alTocar, alAmpliar, alPasar }: O
     ctx.stroke()
     const frente = mirando()
     // Mientras gira no se dibujan las islas más pequeñas: así va fluido en el móvil. Al parar, vuelven.
-    const minimo = dedos.size > 0 || animando ? 2.5 : 0.6
+    const minimo = dedos.size > 0 || animando || trayecto?.vehiculo ? 2.5 : 0.6
     const visibles = datos().trozos.filter((t) => t.alcance * r > minimo && geoDistance(t.centro, frente) - t.alcance < horizonte)
     pintarPaises(ctx, { paises: visibles.map((t) => t.forma), disputas: datos().disputas }, proyeccion, relleno, colores)
     for (const { codigo, centro, medida } of datos().sitios) {
@@ -133,8 +137,41 @@ export function crearGlobo(ligera: Geografia, { alTocar, alAmpliar, alPasar }: O
       const como = relleno(codigo)
       pintarPunto(ctx, x, y, como, como === 'nada' ? 1.6 : 4, colores)
     }
+    if (trayecto) dibujarTrayecto(trayecto, trazo)
     // Al ampliar o girar cambia lo que hay debajo del ratón, aunque no se mueva.
     if (raton) senalar()
+  }
+
+  let trayecto: Trayecto | null = null
+  const siluetas = new Map(Object.entries(DIBUJOS).map(([medio, d]) => [medio, new Path2D(d)]))
+  function dibujarTrayecto({ tramos, vehiculo }: Trayecto, trazo: GeoPath) {
+    ctx.beginPath()
+    trazo({ type: 'MultiLineString', coordinates: tramos })
+    ctx.lineCap = 'round'
+    ctx.lineWidth = 4.5
+    ctx.strokeStyle = colores.fondo
+    ctx.stroke()
+    ctx.lineWidth = 2
+    ctx.strokeStyle = colores.tinta
+    ctx.stroke()
+    if (!vehiculo || !deCara(vehiculo.lugar)) return
+    const [x, y] = proyeccion(vehiculo.lugar)!
+    const [ax, ay] = proyeccion(vehiculo.anterior)!
+    const { angulo, espejo } = posturaDe(vehiculo.medio, x - ax, y - ay)
+    const tamano = TAMANO_VEHICULO / 24
+    ctx.save()
+    ctx.translate(x, y)
+    ctx.rotate(angulo)
+    ctx.scale(espejo ? -tamano : tamano, tamano)
+    ctx.translate(-12, -12)
+    const silueta = siluetas.get(vehiculo.medio)!
+    ctx.lineJoin = 'round'
+    ctx.lineWidth = 3
+    ctx.strokeStyle = colores.fondo
+    ctx.stroke(silueta)
+    ctx.fillStyle = colores.tinta
+    ctx.fill(silueta)
+    ctx.restore()
   }
 
   const mirando = (): [number, number] => [-giro[0], -giro[1]]
@@ -203,6 +240,7 @@ export function crearGlobo(ligera: Geografia, { alTocar, alAmpliar, alPasar }: O
   lienzo.addEventListener('pointerdown', (e) => {
     if (e.button) return
     parar()
+    alAgarrar()
     dedos.set(e.pointerId, { x: e.clientX, y: e.clientY })
     lienzo.setPointerCapture(e.pointerId)
     if (dedos.size === 1) arrastrado = 0
@@ -330,5 +368,16 @@ export function crearGlobo(ligera: Geografia, { alTocar, alAmpliar, alPasar }: O
     alejar: () => ampliar(1 / 1.8),
     verTodo: () => ampliar(0),
     irA: (codigo) => girarHasta(mirarA(codigo)),
+    ponerTrayecto(nuevo) {
+      if (nuevo?.vehiculo) {
+        if (!trayecto) parar()
+        // La cámara sigue al vehículo con un poco de retraso, por el camino más corto.
+        const [lon, lat] = nuevo.vehiculo.lugar
+        const vuelta = ((((-lon - giro[0]) % 360) + 540) % 360) - 180
+        giro = [giro[0] + vuelta * SEGUIR, giro[1] + (-Math.max(-60, Math.min(60, lat)) - giro[1]) * SEGUIR]
+      }
+      trayecto = nuevo
+      repintar()
+    },
   }
 }

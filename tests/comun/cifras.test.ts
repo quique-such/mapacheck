@@ -1,5 +1,5 @@
 import { calcularCifras, contarEstados, hastaAno, rangoAnos, sinAno, viajes } from '../../src/comun/cifras'
-import { m } from '../ayudas'
+import { m, vivido } from '../ayudas'
 
 test('vivido suma; quiero, quitado y otros destinos no', () => {
   const c = calcularCifras({ ES: m('vivido'), IT: m('visitado'), JP: m('quiero'), FR: m('quitado'), GL: m('visitado') })
@@ -31,4 +31,23 @@ test('cuenta los países de cada estado, y lo visitado cuadra con el total', () 
   expect(contarEstados(x)).toEqual({ visitado: 1, vivido: 1, quiero: 1 })
   expect(calcularCifras(x).paises).toBe(2)
   expect(contarEstados({ GL: m('quiero') }).quiero).toBe(1)
+})
+
+test('donde se ha vivido entra en la línea de tiempo desde que se llegó', () => {
+  const x = {
+    ES: vivido({ desde: 'siempre', hasta: null }),
+    IT: vivido({ desde: 2025, hasta: 2026 }, [2019]),
+    FR: vivido({ desde: 2010, hasta: null }),
+    DE: vivido({ desde: null, hasta: null }),
+  }
+  expect(rangoAnos(x, 2026)).toEqual([2010, 2026])
+  expect(Object.keys(hastaAno(x, 2009))).toEqual(['ES'])
+  expect(Object.keys(hastaAno(x, 2019)).sort()).toEqual(['ES', 'FR', 'IT'])
+  expect(sinAno(x)).toBe(1)
+  expect(rangoAnos({ ES: x.ES }, 2026)).toBeNull()
+  expect(viajes(x)).toEqual([
+    { codigo: 'IT', ano: 2025, estancia: { desde: 2025, hasta: 2026 } },
+    { codigo: 'IT', ano: 2019 },
+    { codigo: 'FR', ano: 2010, estancia: { desde: 2010, hasta: null } },
+  ])
 })

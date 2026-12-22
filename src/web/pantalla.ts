@@ -13,6 +13,7 @@ import { crearRotulo } from './rotulo'
 import { T } from './textos'
 import { crearTiempo } from './tiempo'
 import { boton, parrafo } from './ventana'
+import { crearViaje } from './viaje'
 
 interface Opciones {
   /** Lo que va a la derecha de la cabecera. */
@@ -45,10 +46,43 @@ export function crearPantalla({ cabecera, buscador, pieDePanel, compartir, pie, 
   const pasaporte = crearPasaporte(compartir ?? null)
   const listado = h('section', { class: 'listado', 'aria-label': alTocar ? T.lista : T.listaAjena })
   const zonaTiempo = h('div', { class: 'tiempo' })
-  const tiempo = crearTiempo(zonaTiempo, (nuevo) => {
-    ano = nuevo
-    pintarVisible()
+  const sinMovimiento = matchMedia('(prefers-reduced-motion: reduce)')
+  const tiempo = crearTiempo(zonaTiempo, {
+    alElegir(nuevo) {
+      viaje.olvidar()
+      ano = nuevo
+      pintarVisible()
+    },
+    alReproducir() {
+      const ultimo = Number(new Date().getFullYear())
+      // Si se está viendo todo o el final, se empieza desde el primer viaje.
+      const desde = ano === null || ano >= ultimo ? null : ano
+      tiempo.poner(ano ?? ultimo, true)
+      void viaje.reproducir(marcas, desde, modo !== 'continentes' && !sinMovimiento.matches).catch(() => tiempo.poner(null, false))
+    },
+    alPausar() {
+      viaje.pausar()
+      tiempo.poner(ano, false)
+    },
   })
+  const viaje = crearViaje({
+    dibujar: (trayecto) => vistas[modo]?.ponerTrayecto(trayecto),
+    alLlegar(visibles, nuevo) {
+      ano = nuevo
+      tiempo.poner(ano, true)
+      pintarVisible(visibles)
+    },
+    alAcabar() {
+      ano = null
+      tiempo.poner(null, false)
+      pintarVisible()
+    },
+  })
+  /** Quita el viaje de en medio, dejando la línea de tiempo donde estaba. */
+  function dejarViaje() {
+    viaje.olvidar()
+    tiempo.poner(ano, false)
+  }
 
   const redondo = (texto: string, signo: string, accion: (v: Vista) => void) =>
     h('button', { type: 'button', class: 'redondo', 'aria-label': texto, title: texto, onClick: () => vistas[modo] && accion(vistas[modo]!) }, signo)
@@ -78,8 +112,7 @@ export function crearPantalla({ cabecera, buscador, pieDePanel, compartir, pie, 
     ),
   )
 
-  function pintarVisible() {
-    const visibles = ano === null ? marcas : hastaAno(marcas, ano)
+  function pintarVisible(visibles = ano === null ? marcas : hastaAno(marcas, ano)) {
     cifras = calcularCifras(visibles)
     panel.pintar(visibles, cifras)
     rotulo.actualizar(cifras)
@@ -87,6 +120,7 @@ export function crearPantalla({ cabecera, buscador, pieDePanel, compartir, pie, 
   }
 
   function cambiarModo(nuevo: Modo) {
+    dejarViaje()
     modo = nuevo
     rotulo.mostrar(null, { clientX: 0, clientY: 0 }, cifras)
     void ponerVista()
@@ -98,6 +132,7 @@ export function crearPantalla({ cabecera, buscador, pieDePanel, compartir, pie, 
       vistas[nombre] ??= await (async () => {
         const opciones = {
           alTocar,
+          alAgarrar: dejarViaje,
           alPasar: (que: Senalado | null, donde: { clientX: number; clientY: number }) => rotulo.mostrar(que, donde, cifras),
           alAmpliar: (alMinimo: boolean, alMaximo: boolean) => {
             limites[nombre] = [alMinimo, alMaximo]
@@ -144,6 +179,7 @@ export function crearPantalla({ cabecera, buscador, pieDePanel, compartir, pie, 
       h('footer', { class: 'final' }, h('a', { href: '/privacidad' }, T.privacidad)),
     ],
     pintar(nuevas: Marcas) {
+      dejarViaje()
       marcas = nuevas
       ano = tiempo.actualizar(marcas)
       pintarVisible()

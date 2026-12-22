@@ -4,19 +4,26 @@ import { h } from './dom'
 import { T } from './textos'
 import { boton } from './ventana'
 
-const RITMO = 700
-
 export interface Tiempo {
   /** Se adapta a los años de estas marcas y devuelve el año elegido, que puede haber cambiado. */
   actualizar(marcas: Marcas): number | null
+  /** Enseña un año, o todo si es null. */
+  poner(ano: number | null, enMarcha: boolean): void
 }
 
-/** Avisa cuando se elige un año, o con null cuando se ve todo. */
-export function crearTiempo(donde: HTMLElement, alCambiar: (ano: number | null) => void): Tiempo {
-  let ano: number | null = null
-  let reloj: ReturnType<typeof setInterval> | undefined
+interface Avisos {
+  /** Se ha elegido un año a mano, o verlo todo. */
+  alElegir(ano: number | null): void
+  alReproducir(): void
+  alPausar(): void
+}
 
-  const marcha = h('button', { type: 'button', class: 'redondo', onClick: () => (reloj ? elegir(ano) : reproducir()) })
+/** Los mandos de la línea de tiempo. Quien la mueve al reproducir es `viaje.ts`. */
+export function crearTiempo(donde: HTMLElement, { alElegir, alReproducir, alPausar }: Avisos): Tiempo {
+  let ano: number | null = null
+  let enMarcha = false
+
+  const marcha = h('button', { type: 'button', class: 'redondo', onClick: () => (enMarcha ? alPausar() : alReproducir()) })
   const linea = h('input', { type: 'range', step: 1, 'aria-label': T.tiempo, onInput: () => elegir(Number(linea.value)) })
   const rotulo = h('output', { class: 'tiempo-ano' })
   const todo = boton(T.verTodoTiempo, () => elegir(null), 'discreto')
@@ -28,31 +35,16 @@ export function crearTiempo(donde: HTMLElement, alCambiar: (ano: number | null) 
     linea.setAttribute('aria-valuetext', texto)
     rotulo.textContent = texto
     todo.style.visibility = ano === null ? 'hidden' : 'visible'
-    marcha.title = reloj ? T.pausar : T.reproducir
+    marcha.title = enMarcha ? T.pausar : T.reproducir
     marcha.setAttribute('aria-label', marcha.title)
-    marcha.textContent = reloj ? '❚❚' : '▶'
+    marcha.textContent = enMarcha ? '❚❚' : '▶'
   }
 
-  function parar() {
-    clearInterval(reloj)
-    reloj = undefined
-  }
-
-  /** Elegir a mano detiene la reproducción. */
-  function elegir(nuevo: number | null, seguir = false) {
-    if (!seguir) parar()
+  function elegir(nuevo: number | null) {
     ano = nuevo
+    enMarcha = false
     pintar()
-    alCambiar(ano)
-  }
-
-  function reproducir() {
-    const [primero, ultimo] = [Number(linea.min), Number(linea.max)]
-    // Si ya se está al final, se empieza desde el primer año.
-    const desde = ano === null || ano >= ultimo ? primero : ano
-    if (desde >= ultimo) return elegir(ultimo)
-    reloj = setInterval(() => elegir(ano! + 1, ano! + 1 < Number(linea.max)), RITMO)
-    elegir(desde, true)
+    alElegir(ano)
   }
 
   donde.append(marcha, linea, rotulo, todo, nota)
@@ -67,12 +59,14 @@ export function crearTiempo(donde: HTMLElement, alCambiar: (ano: number | null) 
         if (ano !== null) ano = Math.min(Math.max(ano, rango[0]), rango[1])
         const sin = sinAno(marcas)
         nota.textContent = sin > 0 ? T.sinAno(sin) : ''
-      } else {
-        parar()
-        ano = null
-      }
+      } else ano = null
       pintar()
       return ano
+    },
+    poner(nuevo, marchando) {
+      ano = nuevo
+      enMarcha = marchando
+      pintar()
     },
   }
 }

@@ -2,6 +2,7 @@ import { geoNaturalEarth1, geoPath, type GeoProjection } from 'd3-geo'
 import { estadoVisible } from '../comun/cifras'
 import type { Continente, Estado, Marcas } from '../comun/tipos'
 import { type Geografia, type Lugar, lugares, PEQUENO } from './geografia'
+import type { Trayecto } from './viaje'
 
 // Lo que comparten el globo, el mapa plano y la imagen.
 
@@ -12,6 +13,8 @@ export interface Vista {
   acercar(): void
   alejar(): void
   verTodo(): void
+  /** Dibuja el viaje encima, y lo sigue si la vista gira. Null para quitarlo. */
+  ponerTrayecto(trayecto: Trayecto | null): void
   /** Lleva un país al centro, si la vista lo admite. */
   irA(codigo: string): void
 }
@@ -20,6 +23,8 @@ export interface Vista {
 export type Senalado = { codigo: string } | { continente: Continente }
 
 export interface OpcionesVista {
+  /** Se ha empezado a mover el globo a mano. */
+  alAgarrar: () => void
   /** El ratón pasa por encima de algo, o deja de hacerlo. */
   alPasar: (que: Senalado | null, donde: { clientX: number; clientY: number }) => void
   alTocar: ((codigo: string) => void) | null

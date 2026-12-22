@@ -1,5 +1,5 @@
 import { PAIS, PAISES } from './paises'
-import type { Continente, Estado, Marca, Marcas } from './tipos'
+import type { Continente, Estado, Estancia, Marca, Marcas } from './tipos'
 
 export interface Cifras {
   paises: number
@@ -61,26 +61,39 @@ export function contarEstados(marcas: Marcas): Record<Estado, number> {
 export interface Viaje {
   codigo: string
   ano: number
+  /** Si no fue un viaje, sino irse a vivir. */
+  estancia?: Estancia
 }
 
-/** Un viaje por cada país y año, del más reciente al más antiguo. */
+/** Un viaje por cada país y año, y otro por cada mudanza, del más reciente al más antiguo. */
 export const viajes = (marcas: Marcas): Viaje[] =>
   Object.entries(marcas)
     .filter(([, x]) => estuvo(x))
-    .flatMap(([codigo, x]) => x.anos.map((ano) => ({ codigo, ano })))
+    .flatMap(([codigo, { anos, estancia }]): Viaje[] => {
+      const llegada = typeof estancia?.desde === 'number' ? estancia.desde : null
+      return [
+        ...(llegada !== null ? [{ codigo, ano: llegada, estancia: estancia! }] : []),
+        ...anos.filter((ano) => ano !== llegada).map((ano) => ({ codigo, ano })),
+      ]
+    })
     .sort((a, b) => b.ano - a.ano || a.codigo.localeCompare(b.codigo))
+
+/** El primer año en un país: -Infinity si es de toda la vida, o null si no se sabe. */
+function primerAno({ anos, estancia }: Marca): number | null {
+  if (estancia?.desde === 'siempre') return -Infinity
+  const todos = [...anos, ...(estancia?.desde ? [estancia.desde] : [])]
+  return todos.length > 0 ? Math.min(...todos) : null
+}
 
 /** Los países en los que se había estado al acabar ese año. */
 export const hastaAno = (marcas: Marcas, ano: number): Marcas =>
-  Object.fromEntries(
-    Object.entries(marcas).filter(([, x]) => estuvo(x) && x.anos.length > 0 && Math.min(...x.anos) <= ano),
-  )
+  Object.fromEntries(Object.entries(marcas).filter(([, x]) => estuvo(x) && (primerAno(x) ?? Infinity) <= ano))
 
 /** Del primer año marcado al actual, o null si no hay ningún año. */
 export function rangoAnos(marcas: Marcas, actual: number): [number, number] | null {
-  const anos = Object.values(marcas).filter(estuvo).flatMap((x) => x.anos)
+  const anos = viajes(marcas).map((v) => v.ano)
   return anos.length > 0 ? [Math.min(...anos), Math.max(actual, ...anos)] : null
 }
 
 export const sinAno = (marcas: Marcas): number =>
-  Object.values(marcas).filter((x) => estuvo(x) && x.anos.length === 0).length
+  Object.values(marcas).filter((x) => estuvo(x) && primerAno(x) === null).length
