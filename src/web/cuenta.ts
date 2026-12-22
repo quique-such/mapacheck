@@ -52,7 +52,7 @@ export function crearCuenta(almacen: Almacen) {
   return {
     lugar: h('div', {}, entrar, suya),
     pintar() {
-      entrar.hidden = almacen.conCuenta
+      entrar.hidden = !__CON_GOOGLE__ || almacen.conCuenta
       suya.hidden = !almacen.conCuenta
       texto.textContent = puestos(almacen.marcas).length > 0 ? T.guardarConGoogle : T.entrarConGoogle
     },
