@@ -8,8 +8,7 @@
     "run_worker_first": ["/api/*"]
   },
   "d1_databases": [
-    // El id es de relleno: solo se usa la base local hasta que se publique.
-    { "binding": "BD", "database_name": "mapacheck", "database_id": "00000000-0000-0000-0000-000000000000", "migrations_dir": "migrations" }
+    { "binding": "BD", "database_name": "mapacheck", "database_id": "f59ff6f4-5767-4540-9075-4681a188a7e7", "migrations_dir": "migrations" }
   ],
   "ratelimits": [
     { "name": "LIMITE_CREAR", "namespace_id": "1001", "simple": { "limit": 10, "period": 60 } },

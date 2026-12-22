@@ -15,7 +15,8 @@
     "tipos": "wrangler types",
     "bd:local": "wrangler d1 migrations apply mapacheck --local",
     "e2e": "playwright test",
-    "comprobar": "sh scripts/comprobar.sh"
+    "comprobar": "sh scripts/comprobar.sh",
+    "publicar": "npm run build && wrangler d1 migrations apply mapacheck --remote && wrangler deploy"
   },
   "dependencies": {
     "@fontsource-variable/atkinson-hyperlegible-next": "^5.3.1",
