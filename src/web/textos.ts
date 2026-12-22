@@ -1,0 +1,124 @@
+import type { Cifras } from '../comun/cifras'
+import type { Continente, Estado } from '../comun/tipos'
+import type { Conexion } from './almacen'
+
+const cuantos = (n: number, uno: string, varios: string): string => `${n}\u00a0${n === 1 ? uno : varios}`
+
+export const T = {
+  vacio: '¿Dónde has estado?',
+  vacioDetalle: 'Busca un país o tócalo en el mapa para empezar a colorearlo.',
+  vacioAjeno: 'Este mapa aún está en blanco',
+  titulo: (paises: number, continentes: number) =>
+    `${cuantos(paises, 'país', 'países')} en ${cuantos(continentes, 'continente', 'continentes')}`,
+  tituloOtros: (otros: number) => cuantos(otros, 'destino', 'destinos'),
+  porcentaje: (n: number) => (n === 0 ? 'Menos del 1 % del mundo.' : `El ${n} % del mundo.`),
+  otros: (n: number) => `Además, ${cuantos(n, 'destino que no suma', 'destinos que no suman')} como país.`,
+
+  conexion: {
+    guardado: 'Guardado',
+    guardando: 'Guardando…',
+    'sin-conexion': 'Sin guardar en la nube: se volverá a intentar',
+    borrado: 'Este mapa se borró',
+  } satisfies Record<Conexion, string>,
+
+  buscar: 'Buscar país',
+  buscarEjemplo: 'Buscar país…',
+  sinResultados: 'Ningún país se llama así.',
+  resultados: (n: number) => cuantos(n, 'resultado', 'resultados'),
+
+  mapa: 'Mapamundi',
+  mapaError: 'No se ha podido cargar el mapa. El listado funciona igual.',
+  reintentar: 'Volver a intentar',
+  acercar: 'Acercar',
+  alejar: 'Alejar',
+  verTodo: 'Ver el mundo entero',
+  vista: 'Qué colorear',
+  vistas: { paises: 'Países', continentes: 'Continentes' },
+
+  tiempo: 'Línea de tiempo',
+  tiempoTodo: 'Todo',
+  verTodoTiempo: 'Ver todo',
+  reproducir: 'Reproducir año a año',
+  pausar: 'Pausar',
+  sinAno: (n: number) => `${cuantos(n, 'país', 'países')} sin año`,
+
+  estados: { visitado: 'He estado', vivido: 'He vivido', quiero: 'Quiero ir' } satisfies Record<Estado, string>,
+  anadirAno: 'Añadir año',
+  anadirAnoVacio: 'Añadir año…',
+  quitarAno: (ano: number) => `Quitar ${ano}`,
+  quitar: 'Quitar del mapa',
+  listo: 'Listo',
+
+  cerrar: 'Cerrar',
+  copiar: 'Copiar',
+  copiado: 'Copiado',
+  sinConexion: 'Sin conexión',
+  sinRed: 'No hay conexión. Comprueba la red y vuelve a intentarlo.',
+
+  ensenar: 'Enseñar mi mapa',
+  imagen: 'Tu mapa',
+  imagenError: 'No se ha podido crear la imagen.',
+  compartirImagen: 'Compartir imagen',
+  descargarImagen: 'Descargar imagen',
+  enlacePublico: 'Enlace para enseñar',
+  enlacePublicoDetalle: 'También puedes dar un enlace: se ve tu mapa, siempre al día, pero no se puede cambiar.',
+  crearEnlace: 'Crear enlace',
+  desactivarEnlace: 'Desactivar enlace',
+
+  otroDispositivo: 'Seguir en otro dispositivo',
+  otroDispositivoDetalle: 'Escanea el código con el móvil o abre este enlace donde quieras seguir.',
+  enlacePrivado: 'Enlace privado',
+  enlacePrivadoAviso: 'Quien tenga este enlace puede cambiar tu mapa. Guárdalo: es la única forma de recuperarlo.',
+  qr: 'Código QR',
+
+  abrirMapa: '¿Abrir este mapa?',
+  abrirMapaDetalle: (n: number) =>
+    `Tiene ${cuantos(n, 'país marcado', 'países marcados')}. Lo que marques se guardará en él, y quien tenga el enlace puede verlo y cambiarlo.`,
+  abrirMapaSi: 'Abrir este mapa',
+  hacerElMio: 'Hacer el mío',
+
+  yaTienes: 'Ya tienes un mapa aquí',
+  yaTienesDetalle: (n: number) =>
+    `El mapa del enlace tiene ${cuantos(n, 'país marcado', 'países marcados')}. Puedes juntarlo con el tuyo o cambiar a él.`,
+  yaTienesAnterior: 'El mapa que tenías aquí se podrá abrir con este enlace. Guárdalo si lo quieres conservar.',
+  juntar: 'Juntar los dos',
+  usarEnlace: 'Usar el del enlace',
+  dejarlo: 'Dejarlo como está',
+  enlaceMalo: 'Este enlace no es válido',
+  enlaceMaloDetalle: 'Puede que esté cortado o que el mapa se haya borrado. Cópialo entero y vuelve a abrirlo.',
+
+  borrar: 'Borrar mi mapa',
+  borrarDetalle: 'Se borra de todos tus dispositivos y dejan de funcionar sus enlaces. No se puede deshacer.',
+  borrarSi: 'Borrar para siempre',
+  cancelar: 'Cancelar',
+  borrado: 'Este mapa se borró',
+  borradoDetalle: 'Alguien con el enlace privado lo ha borrado desde otro dispositivo.',
+  empezarDeCero: 'Empezar de cero',
+
+  ajeno: 'Hacer mi mapa',
+  noDisponible: 'Este mapa ya no está disponible',
+  noDisponibleDetalle: 'Quien lo compartió ha desactivado el enlace o ha borrado el mapa.',
+
+  lista: 'Mis países',
+  otrosDestinos: 'Otros destinos',
+  otrosDestinosDetalle: 'Se colorean en el mapa, pero no suman como país.',
+  continentes: {
+    europa: 'Europa',
+    asia: 'Asia',
+    africa: 'África',
+    norteamerica: 'América del Norte',
+    sudamerica: 'América del Sur',
+    oceania: 'Oceanía',
+    antartida: 'Antártida',
+  } satisfies Record<Continente, string>,
+}
+
+/** El titular del mapa: el mismo en la página y en la imagen. Null si no hay nada marcado. */
+export function resumir({ paises, continentes, porcentaje, otros }: Cifras): { titulo: string; detalle: string } | null {
+  if (paises > 0)
+    return {
+      titulo: T.titulo(paises, continentes),
+      detalle: otros > 0 ? `${T.porcentaje(porcentaje)} ${T.otros(otros)}` : T.porcentaje(porcentaje),
+    }
+  return otros > 0 ? { titulo: T.tituloOtros(otros), detalle: T.otrosDestinosDetalle } : null
+}

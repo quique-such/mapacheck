@@ -1,0 +1,72 @@
+import { abrirFicha, expect, fila, guardado, lista, marcar, pais, test, titulo } from './ayudas'
+
+test('marcar un país, recargar y quitarlo', async ({ page }) => {
+  await page.goto('/')
+  await expect(titulo(page)).toHaveText('¿Dónde has estado?')
+  await marcar(page, 'Italia', 'He estado', [2019])
+  await expect(titulo(page)).toContainText('1 país')
+  await expect(lista(page).getByText('1/44')).toBeVisible()
+  const suya = fila(page, 'Italia')
+  await expect(suya).toContainText('2019')
+  await expect.poll(() => suya.locator('img').evaluate((i: HTMLImageElement) => i.naturalWidth)).toBeGreaterThan(0)
+  await expect(pais(page, 'IT')).toHaveAttribute('data-estado', 'visitado')
+  await guardado(page)
+
+  await page.reload()
+  await expect(titulo(page)).toContainText('1 país')
+  await suya.click()
+  await page.getByRole('button', { name: 'Quitar del mapa' }).click()
+  await expect(suya).toBeHidden()
+  await expect(titulo(page)).toHaveText('¿Dónde has estado?')
+})
+
+test('los tres estados se distinguen en el listado y «quiero ir» no suma', async ({ page }) => {
+  await page.goto('/')
+  await marcar(page, 'Portugal', 'He vivido')
+  await marcar(page, 'Japón', 'Quiero ir')
+  await expect(fila(page, 'Portugal')).toContainText('He vivido')
+  await expect(fila(page, 'Japón')).toContainText('Quiero ir')
+  await expect(titulo(page)).toHaveText('1 país en 1 continente')
+  await abrirFicha(page, 'Japón')
+  await expect(page.getByLabel('Añadir año')).toBeHidden()
+})
+
+test('un territorio va en «Otros destinos» y no suma como país', async ({ page }) => {
+  await page.goto('/')
+  await marcar(page, 'Groenlandia')
+  await expect(lista(page).getByRole('heading', { name: 'Otros destinos' })).toBeVisible()
+  await expect(titulo(page)).not.toContainText('país')
+  await expect(lista(page).getByText('0/23')).toBeVisible()
+})
+
+test('tocar un país en el mapa abre su ficha', async ({ page }) => {
+  await page.goto('/')
+  const caja = (await pais(page, 'BR').boundingBox())!
+  await page.mouse.click(caja.x + caja.width / 2, caja.y + caja.height / 2)
+  await expect(page.getByRole('dialog', { name: 'Brasil' })).toBeVisible()
+})
+
+test('tocar el punto del Vaticano no abre Italia', async ({ page }) => {
+  await page.goto('/')
+  const caja = (await page.locator('circle[data-punto="VA"]').boundingBox())!
+  await page.mouse.click(caja.x + caja.width / 2, caja.y + caja.height / 2)
+  await expect(page.getByRole('dialog', { name: 'Ciudad del Vaticano' })).toBeVisible()
+})
+
+test('se puede añadir y quitar un año', async ({ page }) => {
+  await page.goto('/')
+  await marcar(page, 'Francia', 'He estado', [2021, 2018])
+  const suya = fila(page, 'Francia')
+  await expect(suya).toContainText('2018, 2021')
+  await suya.click()
+  await page.getByRole('button', { name: 'Quitar 2018' }).click()
+  await page.getByRole('button', { name: 'Listo' }).click()
+  await expect(suya).toContainText('2021')
+  await expect(suya).not.toContainText('2018')
+})
+
+test('la página no se desborda a lo ancho', async ({ page }) => {
+  await page.goto('/')
+  await marcar(page, 'República Democrática del Congo', 'He estado', [2001, 2004, 2008, 2012, 2016, 2020])
+  expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBeLessThanOrEqual(0)
+})

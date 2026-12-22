@@ -1,0 +1,9 @@
+{
+  "extends": "./tsconfig.json",
+  "compilerOptions": {
+    "lib": ["ES2023"],
+    "types": ["vitest/globals", "@cloudflare/vitest-plugin/types"]
+  },
+  "include": ["worker", "src/comun", "tests/worker", "worker-configuration.d.ts"],
+  "exclude": []
+}

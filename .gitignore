@@ -1,0 +1,9 @@
+node_modules/
+dist/
+.wrangler/
+.datos-mapa/
+test-results/
+playwright-report/
+.dev.vars*
+.env*
+.DS_Store

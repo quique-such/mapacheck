@@ -1,0 +1,64 @@
+import { PAIS, PAISES } from './paises'
+import type { Continente, Estado, Marca, Marcas } from './tipos'
+
+export interface Cifras {
+  paises: number
+  continentes: number
+  porcentaje: number
+  otros: number
+  porContinente: Record<Continente, { visitados: number; total: number }>
+}
+
+/** El estado que se enseña: un país quitado es como si no estuviera. */
+export const estadoVisible = (marca: Marca | undefined): Estado | null =>
+  marca && marca.estado !== 'quitado' ? marca.estado : null
+
+/** Los países que se ven, sin los quitados. */
+export const puestos = (marcas: Marcas): string[] => Object.keys(marcas).filter((c) => estadoVisible(marcas[c]))
+
+export const estuvo = (marca: Marca | undefined): boolean =>
+  marca?.estado === 'visitado' || marca?.estado === 'vivido'
+
+const TOTAL = PAISES.filter((p) => p.cuenta).length
+
+export function calcularCifras(marcas: Marcas): Cifras {
+  const porContinente = {} as Cifras['porContinente']
+  for (const p of PAISES) {
+    const c = (porContinente[p.continente] ??= { visitados: 0, total: 0 })
+    if (p.cuenta) c.total++
+  }
+  let paises = 0
+  let otros = 0
+  for (const [codigo, marca] of Object.entries(marcas)) {
+    const pais = PAIS.get(codigo)
+    if (!pais || !estuvo(marca)) continue
+    if (!pais.cuenta) {
+      otros++
+      continue
+    }
+    paises++
+    porContinente[pais.continente].visitados++
+  }
+  return {
+    paises,
+    continentes: Object.values(porContinente).filter((c) => c.visitados > 0).length,
+    porcentaje: Math.round((paises / TOTAL) * 100),
+    otros,
+    porContinente,
+  }
+}
+
+/** Los países en los que se había estado al acabar ese año. */
+export const hastaAno = (marcas: Marcas, ano: number): Marcas =>
+  Object.fromEntries(
+    Object.entries(marcas).filter(([, x]) => estuvo(x) && x.anos.length > 0 && Math.min(...x.anos) <= ano),
+  )
+
+/** Del primer año marcado al actual, o null si no hay ningún año. */
+export function rangoAnos(marcas: Marcas, actual: number): [number, number] | null {
+  const anos = Object.values(marcas).filter(estuvo).flatMap((x) => x.anos)
+  return anos.length > 0 ? [Math.min(...anos), Math.max(actual, ...anos)] : null
+}
+
+export const sinAno = (marcas: Marcas): number =>
+  Object.values(marcas).filter((x) => estuvo(x) && x.anos.length === 0).length
